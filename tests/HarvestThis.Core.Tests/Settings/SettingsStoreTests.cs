@@ -121,6 +121,20 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Older_settings_files_wait_on_battery_and_metered_connections()
+    {
+        WriteFile("""{ "intensity": "Low", "enabledModules": ["search"] }""");
+        var settings = new SettingsStore(FilePath).Load().Settings;
+        Assert.True(settings.PauseOnBattery);
+        Assert.True(settings.PauseOnMetered);
+
+        var store = new SettingsStore(FilePath);
+        store.Save(settings with { PauseOnBattery = false });
+        Assert.False(store.Load().Settings.PauseOnBattery);
+        Assert.True(store.Load().Settings.PauseOnMetered);
+    }
+
+    [Fact]
     public void Null_modules_fall_back_to_defaults()
     {
         WriteFile("""{ "enabledModules": null }""");

@@ -14,6 +14,8 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _end = new() { Minimum = 0, Maximum = 23, Width = 60 };
     private readonly CheckedListBox _modules = new() { Height = 95, Width = 260, CheckOnClick = true };
     private readonly CheckBox _autostart = new() { Text = "Start with Windows", AutoSize = true };
+    private readonly CheckBox _pauseOnBattery = new() { Text = "Wait while on battery", AutoSize = true };
+    private readonly CheckBox _pauseOnMetered = new() { Text = "Wait on a metered connection", AutoSize = true };
 
     public SettingsForm(AppSettings current, IReadOnlyList<string> availableModules)
     {
@@ -43,6 +45,8 @@ internal sealed class SettingsForm : Form
         }
 
         _autostart.Checked = current.StartWithWindows;
+        _pauseOnBattery.Checked = current.PauseOnBattery;
+        _pauseOnMetered.Checked = current.PauseOnMetered;
 
         var hours = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         hours.Controls.Add(_start);
@@ -72,6 +76,8 @@ internal sealed class SettingsForm : Form
         Row("Active hours", hours);
         Row("Modules", _modules);
         Row(string.Empty, _autostart);
+        Row(string.Empty, _pauseOnBattery);
+        Row(string.Empty, _pauseOnMetered);
         grid.Controls.Add(new Label
         {
             Text = "Activity start and end vary by up to 90 minutes each day, so the pattern isn't machine-regular.",
@@ -92,5 +98,7 @@ internal sealed class SettingsForm : Form
         ActiveEndHour = (int)_end.Value,
         EnabledModules = _modules.CheckedItems.Cast<string>().ToList(),
         StartWithWindows = _autostart.Checked,
+        PauseOnBattery = _pauseOnBattery.Checked,
+        PauseOnMetered = _pauseOnMetered.Checked,
     };
 }

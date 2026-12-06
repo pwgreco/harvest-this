@@ -34,12 +34,20 @@ public class NoiseEngineTests
 
         public Func<NoiseAction, ExecutionResult>? Override { get; set; }
 
-        public Task<ExecutionResult> ExecuteAsync(NoiseAction action, CancellationToken cancellationToken)
+        /// <summary>Runs while the action is "in flight", with the token the engine passed.</summary>
+        public Func<CancellationToken, Task>? During { get; set; }
+
+        public async Task<ExecutionResult> ExecuteAsync(NoiseAction action, CancellationToken cancellationToken)
         {
             var result = Override?.Invoke(action)
                 ?? (results.Length == 0 ? new ExecutionResult(ExecutionOutcome.Success) : results[Math.Min(Executed.Count, results.Length - 1)]);
             Executed.Add(action);
-            return Task.FromResult(result);
+            if (During is { } during)
+            {
+                await during(cancellationToken);
+            }
+
+            return result;
         }
     }
 
@@ -111,6 +119,89 @@ public class NoiseEngineTests
         var night = Build(new FakeSource("a"), hour: 3);
         Assert.Equal(NoiseEngine.IdlePoll, await night.Engine.RunOnceAsync(CancellationToken.None));
         Assert.Empty(night.Executor.Executed);
+    }
+
+    [Fact]
+    public async Task Does_nothing_while_held_and_stops_a_session_when_a_hold_starts()
+    {
+        var held = Build(new FakeSource("a"));
+        held.Engine.HoldReason = "on battery";
+        Assert.False(held.Engine.IsPaused); // a hold never touches the user's Pause
+        Assert.Equal(NoiseEngine.IdlePoll, await held.Engine.RunOnceAsync(CancellationToken.None));
+        Assert.Empty(held.Executor.Executed);
+
+        held.Engine.HoldReason = null;
+        held.Time.Advance(TimeSpan.FromMinutes(5));
+        await held.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Single(held.Executor.Executed);
+
+        var rig = Build(new FakeSource("a", "b", "c"));
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        rig.OnDelay = () => rig.Engine.HoldReason = "metered connection";
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Single(rig.Executor.Executed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_hold_or_pause_cancels_the_action_in_flight(bool hold)
+    {
+        var executor = new RecordingExecutor();
+        var rig = Build(new FakeSource("a", "b"), executor);
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        var notified = 0;
+        rig.Engine.ActionCompleted += (_, _) => notified++;
+        executor.During = async token =>
+        {
+            if (hold)
+            {
+                rig.Engine.HoldReason = "on battery";
+            }
+            else
+            {
+                rig.Engine.IsPaused = true;
+            }
+
+            Assert.True(token.IsCancellationRequested);
+            await Task.Delay(Timeout.Infinite, token); // a dwell or link chain still running
+        };
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None); // returns: the session just ends
+        Assert.Single(executor.Executed);
+        Assert.Equal(0, notified);
+
+        // The next session after the hold lifts gets a fresh token.
+        executor.During = token =>
+        {
+            Assert.False(token.IsCancellationRequested);
+            return Task.CompletedTask;
+        };
+        rig.Engine.HoldReason = null;
+        rig.Engine.IsPaused = false;
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(3, executor.Executed.Count);
+    }
+
+    [Fact]
+    public async Task App_shutdown_still_throws_out_of_a_session()
+    {
+        var executor = new RecordingExecutor { During = token => Task.Delay(Timeout.Infinite, token) };
+        var rig = Build(new FakeSource("a"), executor);
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rig.Engine.RunOnceAsync(cts.Token));
+    }
+
+    [Fact]
+    public async Task Sleep_ends_early_when_a_hold_changes()
+    {
+        var rig = Build(new FakeSource("a"));
+        var start = rig.Time.GetUtcNow();
+        rig.OnDelay = () => rig.Engine.HoldReason = "on battery";
+        await rig.Engine.SleepAsync(TimeSpan.FromMinutes(10), CancellationToken.None);
+        Assert.True(rig.Time.GetUtcNow() - start < TimeSpan.FromMinutes(10));
     }
 
     [Fact]

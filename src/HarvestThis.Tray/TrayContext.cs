@@ -1,13 +1,16 @@
 using System.Globalization;
+using System.Net.NetworkInformation;
 using HarvestThis.Core;
 using HarvestThis.Core.Activity;
 using HarvestThis.Core.Execution;
+using HarvestThis.Core.Machine;
 using HarvestThis.Core.Safety;
 using HarvestThis.Core.Scheduling;
 using HarvestThis.Core.Settings;
 using HarvestThis.Core.Sources;
 using HarvestThis.Core.State;
 using HarvestThis.Core.Targeting;
+using Microsoft.Win32;
 
 namespace HarvestThis.Tray;
 
@@ -27,6 +30,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ActivityLog _log;
     private readonly System.Windows.Forms.Timer _refreshTimer = new() { Interval = 15_000 };
     private readonly SynchronizationContext _ui;
+    private int _machineCheckQueued;
     private readonly CancellationTokenSource _cts = new();
     private readonly HttpClient _http = HttpNoiseExecutor.CreateHttpClient();
     private readonly BrowserHostForm _browserHost = new();
@@ -40,7 +44,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly List<string> _startupWarnings = [];
     private string? _lastBalloon;
-    private AppSettings _settings;
+    private volatile AppSettings _settings; // also read by machine checks on the thread pool
     private bool _canSave;
     private SettingsForm? _settingsForm;
     private ActivityForm? _activityForm;
@@ -218,7 +222,13 @@ internal sealed class TrayContext : ApplicationContext
             }
         };
 
-        _refreshTimer.Tick += (_, _) => RefreshStatus();
+        _refreshTimer.Tick += (_, _) =>
+        {
+            QueueMachineCheck();
+            RefreshStatus();
+        };
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        NetworkChange.NetworkAddressChanged += OnNetworkChanged;
         _refreshTimer.Start();
         RefreshStatus();
         foreach (var warning in _startupWarnings)
@@ -226,7 +236,11 @@ internal sealed class TrayContext : ApplicationContext
             Warn(warning);
         }
 
-        _ = Task.Run(() => _engine.RunAsync(_cts.Token));
+        _ = Task.Run(() =>
+        {
+            ApplyMachineState(); // before the first decoy: never one on battery or metered data by default
+            return _engine.RunAsync(_cts.Token);
+        });
     }
 
     private static string IntensityLabel(Intensity level) => level switch
@@ -237,8 +251,36 @@ internal sealed class TrayContext : ApplicationContext
         _ => $"{level} (~{IntensityProfile.ActionsPerHour(level)}/hour)",
     };
 
+    /// <summary>Holds decoys on battery or a metered connection, as the settings say (guardrail 7). Off the UI thread: the COM read can block.</summary>
+    private void ApplyMachineState() => _engine.HoldReason = MachinePolicy.HoldReason(MachineMonitor.Read(), _settings);
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e) => QueueMachineCheck();
+
+    private void OnNetworkChanged(object? sender, EventArgs e) => QueueMachineCheck();
+
+    /// <summary>Re-reads the machine state on the thread pool (coalesced), then refreshes the tray.</summary>
+    private void QueueMachineCheck()
+    {
+        if (Interlocked.Exchange(ref _machineCheckQueued, 1) == 0)
+        {
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    ApplyMachineState();
+                }
+                finally
+                {
+                    Volatile.Write(ref _machineCheckQueued, 0);
+                }
+
+                QueueRefresh();
+            });
+        }
+    }
+
     private string StateText() =>
-        StatusText.State(_engine.IsPaused, _engine.ScheduleState, _engine.EnabledSources.Count > 0, _engine.AwayUntil) +
+        StatusText.State(_engine.IsPaused, _engine.ScheduleState, _engine.EnabledSources.Count > 0, _engine.AwayUntil, _engine.HoldReason) +
         (_executor.UsingPreferred && _browser is not null ? " (browser)" : " (HTTP only)");
 
     private void Warn(string message)
@@ -347,6 +389,7 @@ internal sealed class TrayContext : ApplicationContext
         _settings = settings.Sanitized();
         TryApply(_settings, applyAutostart: true);
         _settings = _settings with { StartWithWindows = _autostart.IsEnabled }; // reflect what actually happened
+        QueueMachineCheck();
 
         if (!_canSave)
         {
@@ -401,6 +444,8 @@ internal sealed class TrayContext : ApplicationContext
     {
         _cts.Cancel();
         _refreshTimer.Stop();
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _browser?.Dispose();
         _activityForm?.Close();
         _icon.Visible = false;

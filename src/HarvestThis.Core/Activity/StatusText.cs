@@ -12,8 +12,9 @@ public static class StatusText
     public const int MaxTooltipLength = 127;
 
     /// <summary>Status from the schedule state, e.g. "Taking a break until 14:20".</summary>
-    public static string State(bool paused, ScheduleState state, bool hasModules, DateTimeOffset? awayUntil) =>
+    public static string State(bool paused, ScheduleState state, bool hasModules, DateTimeOffset? awayUntil, string? holdReason = null) =>
         paused ? "Paused"
+        : holdReason is not null ? $"Waiting ({holdReason})"
         : !hasModules ? "Idle (no modules enabled)"
         : state switch
         {

@@ -31,6 +31,8 @@ public sealed class NoiseEngine
     private readonly Random _random;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private volatile bool _isPaused;
+    private volatile string? _holdReason;
+    private CancellationTokenSource? _session;
     private int _controlVersion;
 
     public NoiseEngine(
@@ -63,6 +65,31 @@ public sealed class NoiseEngine
             {
                 _isPaused = value;
                 Interlocked.Increment(ref _controlVersion);
+                if (value)
+                {
+                    CancelSession();
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Why the machine wants decoys held ("on battery"), or null. Like <see cref="IsPaused"/>, but set
+    /// by machine conditions rather than the user, so it never changes the saved Pause setting.
+    /// </summary>
+    public string? HoldReason
+    {
+        get => _holdReason;
+        set
+        {
+            if (_holdReason != value)
+            {
+                _holdReason = value;
+                Interlocked.Increment(ref _controlVersion);
+                if (value is not null)
+                {
+                    CancelSession();
+                }
             }
         }
     }
@@ -177,7 +204,7 @@ public sealed class NoiseEngine
     internal async Task<TimeSpan> RunOnceAsync(CancellationToken cancellationToken)
     {
         var sources = _sources;
-        if (_isPaused || sources.Count == 0 || !_scheduler.IsActiveTime())
+        if (_isPaused || _holdReason is not null || sources.Count == 0 || !_scheduler.IsActiveTime())
         {
             return IdlePoll;
         }
@@ -186,6 +213,35 @@ public sealed class NoiseEngine
         var session = Targeting.Weighted.Pick(_random, sources, s => s.Weight).GenerateSession(_random);
         var executed = 0;
 
+        // Pause or a hold cancels this token, so an in-flight page, dwell or link chain stops at
+        // once rather than when the action ends (guardrail 7).
+        using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Volatile.Write(ref _session, sessionCts);
+        if (StopRequested(cancellationToken))
+        {
+            sessionCts.Cancel(); // paused or held between the check above and publishing the token
+        }
+
+        var token = sessionCts.Token;
+        try
+        {
+            await RunSessionAsync(session, () => executed++, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Paused or held mid-action: the session just ends.
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _session, null, sessionCts);
+        }
+
+        return _scheduler.BreakAfterSession(executed, _time.GetUtcNow() - started);
+    }
+
+    private async Task RunSessionAsync(NoiseSession session, Action countExecuted, CancellationToken cancellationToken)
+    {
+        var executed = 0; // this session's actions so far, for the in-session gaps
         foreach (var action in session.Actions)
         {
             if (!_safety.IsAllowed(action))
@@ -222,6 +278,7 @@ public sealed class NoiseEngine
 
             var result = await _executor.ExecuteAsync(action, cancellationToken).ConfigureAwait(false);
             executed++;
+            countExecuted();
 
             // Backoff bookkeeping happens before notifying subscribers, so UI code can never skip it.
             var stopSession = false;
@@ -247,8 +304,18 @@ public sealed class NoiseEngine
                 break;
             }
         }
+    }
 
-        return _scheduler.BreakAfterSession(executed, _time.GetUtcNow() - started);
+    private void CancelSession()
+    {
+        try
+        {
+            Volatile.Read(ref _session)?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The session ended meanwhile: nothing to stop.
+        }
     }
 
     private void Notify(NoiseAction action, ExecutionResult result)
@@ -275,5 +342,5 @@ public sealed class NoiseEngine
     }
 
     private bool StopRequested(CancellationToken cancellationToken) =>
-        _isPaused || cancellationToken.IsCancellationRequested;
+        _isPaused || _holdReason is not null || cancellationToken.IsCancellationRequested;
 }

@@ -28,6 +28,19 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   harvest-this doesn't ask, and those rules were dropped. Keep it that way, or offer it as an
   optional field?
 
+- **Code signing? (raised in M9)** Releases are unsigned, so SmartScreen warns on first run.
+  The options are:
+  1. SignPath Foundation: free for open-source projects, signs in CI. It needs a public repo
+     with an OSI license (AGPL qualifies) and an application to SignPath.
+  2. Azure Trusted Signing: about $10 a month, signs in CI. It needs identity validation of
+     the owner, as a person or a business.
+  3. Stay unsigned and rely on the checksum and build-provenance attestation.
+- **Publish to winget? (raised in M9)** `scripts/winget-manifest.sh vX.Y.Z` writes the
+  manifests for a release (portable zip, WebView2 runtime as a dependency). Submitting them
+  to microsoft/winget-pkgs needs a public repo and a published release, and the
+  package then shows up in public search. When should that happen, and under which
+  identifier (today `pwgreco.HarvestThis`)?
+
 ## Decisions (2026-12-06)
 
 - **SmartScreen for decoy browsing:** keep it on. WebView2 checks the decoy URLs with
@@ -86,7 +99,8 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M8a: Targeting layers 1–2: self-report and pasted ad-profile import ("Your profile")
 - [x] M8b: Effect measurement (compare imported ad profiles over time)
 - [x] M8c: App signals (module 6)
-- [ ] M9: Power and metered-network awareness; winget manifest; code signing
+- [x] M9a: Power and metered-network awareness; winget manifest generator
+- [ ] M9b: Code signing and winget submission (waiting on the open questions above)
 
 ## Later (not yet scheduled)
 

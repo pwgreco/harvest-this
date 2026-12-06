@@ -182,6 +182,19 @@ scripts) from other hosts, like any browser visit. Those aren't individually rat
 Redirect targets that throttle or block us *are* backed off (`ExecutionResult.RespondingHost`).
 Media and fonts are refused, and so is any non-GET document request (no form submissions).
 
+### Battery and metered connections (M9)
+
+Guardrail 7: decoys wait while the PC runs on battery or its connection is metered, unless the
+user turns either off in Settings (`AppSettings.PauseOnBattery`, `PauseOnMetered`, both on by
+default, including for older settings files). `MachinePolicy.HoldReason` decides from a
+`MachineState`; the Tray reads that state (`MachineMonitor`: `PowerStatus.PowerLineStatus`, and
+the Network List Manager's connection cost through COM, decoded by `ConnectionCost`) before the
+engine starts, every 15 s, on power and network-change events, and after any settings change,
+always off the UI thread. `NoiseEngine.HoldReason` stops sessions like Pause does, but never
+changes the user's saved Pause. Both cancel the running session's token, so a page load, dwell
+or link chain in flight stops at once. The tray shows "Waiting (on battery)". A state that
+can't be read counts as plugged in and unmetered (fail open).
+
 ## Extension points
 
 - **New module/source**: implement `INoiseSource` in `Core/Sources/`, register it in the

@@ -26,6 +26,12 @@ public sealed record AppSettings
 
     public bool Paused { get; init; }
 
+    /// <summary>Hold decoys while running on battery (guardrail 7). Missing from older settings files: on.</summary>
+    public bool PauseOnBattery { get; init; } = true;
+
+    /// <summary>Hold decoys on a metered connection (guardrail 7). Missing from older settings files: on.</summary>
+    public bool PauseOnMetered { get; init; } = true;
+
     /// <summary>Returns a copy with out-of-range values replaced by defaults.</summary>
     public AppSettings Sanitized()
     {

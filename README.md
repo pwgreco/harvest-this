@@ -36,6 +36,10 @@ modules run, and whether to start with Windows. Settings are saved to
 `%APPDATA%\harvest-this\settings.json`. The Intensity menu and Pause/Resume save
 automatically too.
 
+By default decoys wait while the PC is on battery or on a metered connection (mobile data, or
+Wi-Fi set as metered in Windows), and the tray shows "Waiting (on battery)". Turn either off in
+Settings.
+
 ## Your profile (optional)
 
 *Your profile…* in the tray menu lets you steer decoys away from the real you. Everything is

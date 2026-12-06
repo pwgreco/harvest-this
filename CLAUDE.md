@@ -25,6 +25,7 @@ dotnet test               # run all tests (Core only; Tray has no tests and can'
 dotnet test --filter "FullyQualifiedName~Scheduler"   # run a subset
 dotnet format             # auto-fix formatting/style
 scripts/publish-win.sh    # self-contained win-x64 single-file exe -> artifacts/publish/
+scripts/winget-manifest.sh vX.Y.Z   # winget manifests for a published release -> artifacts/winget/
 ```
 
 If `dotnet` is not on PATH, use `~/.dotnet/dotnet` or `export PATH="$HOME/.dotnet:$PATH"`.
