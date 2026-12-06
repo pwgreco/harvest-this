@@ -284,9 +284,10 @@ public sealed class StateStoreTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        Assert.Equal(StateOpenStatus.Reset, StateStore.Open(DbPath, new FakeProtector()).Status);
+        var result = StateStore.Open(DbPath, new FakeProtector());
+        Assert.Equal(StateOpenStatus.Reset, result.Status);
+        result.Store!.Dispose(); // Windows can't delete an open database in the test cleanup
     }
-
 }
 
 public class ActivityLogPersistenceTests
