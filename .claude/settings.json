@@ -22,10 +22,6 @@
       "WebFetch(domain:github.com)",
       "WebFetch(domain:raw.githubusercontent.com)",
       "WebFetch(domain:learn.microsoft.com)"
-    ],
-    "ask": [
-      "Bash(dotnet add package:*)",
-      "Bash(git push:*)"
     ]
   },
   "env": {

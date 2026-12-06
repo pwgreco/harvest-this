@@ -225,6 +225,22 @@ public class NoiseEngineTests
     }
 
     [Fact]
+    public async Task Setting_unchanged_values_does_not_cut_sleep_short()
+    {
+        var rig = Build(new FakeSource("a"));
+        var start = rig.Time.GetUtcNow();
+        rig.OnDelay = () =>
+        {
+            rig.Engine.Intensity = rig.Engine.Intensity;
+            rig.Engine.IsPaused = false;
+            rig.Engine.SetEnabledSources(["fake"]);
+        };
+
+        await rig.Engine.SleepAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
+        Assert.Equal(TimeSpan.FromMinutes(1), rig.Time.GetUtcNow() - start);
+    }
+
+    [Fact]
     public async Task Sleep_ends_early_when_intensity_changes()
     {
         var rig = Build(new FakeSource("a"));

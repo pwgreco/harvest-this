@@ -1,0 +1,96 @@
+using HarvestThis.Core.Scheduling;
+using HarvestThis.Core.Settings;
+
+namespace HarvestThis.Tray;
+
+/// <summary>
+/// Edits the user-facing parts of <see cref="AppSettings"/>. <see cref="ApplyTo"/> merges only those
+/// fields into the *current* settings, so a pause toggled from the tray while the dialog was open survives.
+/// </summary>
+internal sealed class SettingsForm : Form
+{
+    private readonly ComboBox _intensity = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    private readonly NumericUpDown _start = new() { Minimum = 0, Maximum = 23, Width = 60 };
+    private readonly NumericUpDown _end = new() { Minimum = 0, Maximum = 23, Width = 60 };
+    private readonly CheckedListBox _modules = new() { Height = 70, Width = 260, CheckOnClick = true };
+    private readonly CheckBox _autostart = new() { Text = "Start with Windows", AutoSize = true };
+
+    public SettingsForm(AppSettings current, IReadOnlyList<string> availableModules)
+    {
+        Text = "harvest-this: settings";
+        Icon = SystemIcons.Shield;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(12);
+
+        foreach (var level in Enum.GetValues<Intensity>())
+        {
+            _intensity.Items.Add(level);
+        }
+
+        _intensity.SelectedItem = current.Intensity;
+        _start.Value = current.ActiveStartHour;
+        _end.Value = current.ActiveEndHour;
+        foreach (var module in availableModules)
+        {
+            _modules.Items.Add(module, current.EnabledModules.Contains(module, StringComparer.OrdinalIgnoreCase));
+        }
+
+        _autostart.Checked = current.StartWithWindows;
+
+        var hours = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        hours.Controls.Add(_start);
+        hours.Controls.Add(new Label { Text = "to", AutoSize = true, Padding = new Padding(4, 6, 4, 0) });
+        hours.Controls.Add(_end);
+        hours.Controls.Add(new Label { Text = ":00 (local time)", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+
+        var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, AutoSize = true };
+        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+        AcceptButton = ok;
+        void UpdateOk(int pendingChange = 0) => ok.Enabled = _modules.CheckedItems.Count + pendingChange > 0;
+        _modules.ItemCheck += (_, e) => UpdateOk(e.NewValue == CheckState.Checked ? 1 : -1);
+        UpdateOk();
+        CancelButton = cancel;
+        var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
+        buttons.Controls.Add(cancel);
+        buttons.Controls.Add(ok);
+
+        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
+        void Row(string label, Control control)
+        {
+            grid.Controls.Add(new Label { Text = label, AutoSize = true, Padding = new Padding(0, 6, 12, 0) });
+            grid.Controls.Add(control);
+        }
+
+        Row("Intensity", _intensity);
+        Row("Active hours", hours);
+        Row("Modules", _modules);
+        Row(string.Empty, _autostart);
+        grid.Controls.Add(new Label
+        {
+            Text = "Activity start and end vary by up to 90 minutes each day, so the pattern isn't machine-regular.",
+            AutoSize = true,
+            MaximumSize = new Size(380, 0),
+            ForeColor = SystemColors.GrayText,
+        });
+        grid.SetColumnSpan(grid.Controls[^1], 2);
+        grid.Controls.Add(buttons);
+        grid.SetColumnSpan(buttons, 2);
+        Controls.Add(grid);
+    }
+
+    public AppSettings ApplyTo(AppSettings current) => current with
+    {
+        Intensity = (Intensity)(_intensity.SelectedItem ?? current.Intensity),
+        ActiveStartHour = (int)_start.Value,
+        ActiveEndHour = (int)_end.Value,
+        EnabledModules = _modules.CheckedItems.Cast<string>().ToList(),
+        StartWithWindows = _autostart.Checked,
+    };
+}

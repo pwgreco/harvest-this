@@ -16,6 +16,10 @@ public class StatusTextTests
         Assert.Equal(expected, StatusText.State(paused, active));
 
     [Fact]
+    public void State_says_idle_when_no_modules_are_enabled() =>
+        Assert.Equal("Idle (no modules enabled)", StatusText.State(false, true, hasModules: false));
+
+    [Fact]
     public void Tooltip_fits_the_windows_limit_even_with_long_queries()
     {
         var last = new ActivityEntry(Now, "search", NoiseKind.Search, new string('x', 300), "www.google.com", ExecutionOutcome.Success);

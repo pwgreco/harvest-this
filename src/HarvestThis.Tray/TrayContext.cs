@@ -4,6 +4,7 @@ using HarvestThis.Core.Activity;
 using HarvestThis.Core.Execution;
 using HarvestThis.Core.Safety;
 using HarvestThis.Core.Scheduling;
+using HarvestThis.Core.Settings;
 using HarvestThis.Core.Sources;
 
 namespace HarvestThis.Tray;
@@ -24,6 +25,12 @@ internal sealed class TrayContext : ApplicationContext
     private readonly CancellationTokenSource _cts = new();
     private readonly HttpClient _http = HttpNoiseExecutor.CreateHttpClient();
     private readonly Font _boldFont;
+    private readonly SettingsStore _store = new(SettingsStore.DefaultPath());
+    private readonly RunKeyAutostart _autostart = new();
+    private readonly List<string> _startupWarnings = [];
+    private AppSettings _settings;
+    private bool _canSave;
+    private SettingsForm? _settingsForm;
     private ActivityForm? _activityForm;
     private int _refreshQueued;
 
@@ -47,11 +54,25 @@ internal sealed class TrayContext : ApplicationContext
             time: time,
             random: random);
 
+        var loaded = _store.Load();
+        _canSave = loaded.CanSave;
+        _settings = loaded.Settings;
+        if (loaded.IsFallback)
+        {
+            // Not the user's real choices: start paused and leave autostart as it is.
+            _settings = _settings with { Paused = true, StartWithWindows = _autostart.IsEnabled };
+            _startupWarnings.Add(loaded.Status == SettingsLoadStatus.Corrupt
+                ? "Settings file was damaged and has been set aside (settings.json.bad). Started paused with defaults."
+                : "Couldn't read the settings file. Started paused; changes won't be saved until it's readable.");
+        }
+
+        TryApply(_settings, applyAutostart: !loaded.IsFallback);
+
         _log = new ActivityLog(time);
         _log.Attach(_engine);
         _log.Changed += QueueRefresh;
 
-        _pauseItem = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause());
+        _pauseItem = new ToolStripMenuItem(_engine.IsPaused ? "Resume" : "Pause", null, (_, _) => TogglePause());
         _intensityMenu = new ToolStripMenuItem("Intensity");
         foreach (var level in Enum.GetValues<Intensity>())
         {
@@ -71,6 +92,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Recent activity…", null, (_, _) => ShowActivity()) { Font = _boldFont });
         menu.Items.Add(_pauseItem);
         menu.Items.Add(_intensityMenu);
+        menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, _) => RefreshStatus();
@@ -86,6 +108,10 @@ internal sealed class TrayContext : ApplicationContext
         _refreshTimer.Tick += (_, _) => RefreshStatus();
         _refreshTimer.Start();
         RefreshStatus();
+        foreach (var warning in _startupWarnings)
+        {
+            Warn(warning);
+        }
 
         _ = Task.Run(() => _engine.RunAsync(_cts.Token));
     }
@@ -98,7 +124,9 @@ internal sealed class TrayContext : ApplicationContext
         _ => $"{level} (~{IntensityProfile.ActionsPerHour(level)}/hour)",
     };
 
-    private string StateText() => StatusText.State(_engine.IsPaused, _engine.IsActiveTime);
+    private string StateText() => StatusText.State(_engine.IsPaused, _engine.IsActiveTime, _engine.EnabledSources.Count > 0);
+
+    private void Warn(string message) => _icon.ShowBalloonTip(8000, "harvest-this", message, ToolTipIcon.Warning);
 
     /// <summary>Called from the engine thread; coalesces refreshes onto the UI thread.</summary>
     private void QueueRefresh()
@@ -124,7 +152,7 @@ internal sealed class TrayContext : ApplicationContext
         _stateItem.Text = $"Status: {StateText()} · {_engine.Intensity}";
         _todayItem.Text = StatusText.TodayLine(today);
         _lastItem.Text = StatusText.LastLine(last, now);
-        _icon.Text = StatusText.Tooltip(_engine.IsPaused, _engine.IsActiveTime, _engine.Intensity, today, last, now);
+        _icon.Text = StatusText.Tooltip(_engine.IsPaused, _engine.IsActiveTime, _engine.Intensity, today, last, now, _engine.EnabledSources.Count > 0);
         _activityForm?.RefreshView();
     }
 
@@ -142,22 +170,86 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
-    private void SetIntensity(Intensity level)
+    private void SetIntensity(Intensity level) => Update(_settings with { Intensity = level });
+
+    private void TogglePause() => Update(_settings with { Paused = !_engine.IsPaused });
+
+    private void ShowSettings()
     {
-        _engine.Intensity = level;
-        foreach (ToolStripMenuItem item in _intensityMenu.DropDownItems)
+        if (_settingsForm is not null)
         {
-            item.Checked = (Intensity)item.Tag! == level;
+            _settingsForm.Activate();
+            return;
         }
 
+        using var form = _settingsForm = new SettingsForm(_settings, _engine.AvailableSources);
+        try
+        {
+            if (form.ShowDialog() == DialogResult.OK)
+            {
+                Update(form.ApplyTo(_settings)); // merge into the current settings, not the snapshot
+            }
+        }
+        finally
+        {
+            _settingsForm = null;
+        }
+    }
+
+    /// <summary>Applies new settings, persists them, and refreshes the menu.</summary>
+    private void Update(AppSettings settings)
+    {
+        _settings = settings.Sanitized();
+        TryApply(_settings, applyAutostart: true);
+        _settings = _settings with { StartWithWindows = _autostart.IsEnabled }; // reflect what actually happened
+
+        if (!_canSave)
+        {
+            // The file on disk couldn't be read: try again, and only save once it is readable.
+            var retry = _store.Load();
+            _canSave = retry.CanSave;
+        }
+
+        if (_canSave)
+        {
+            try
+            {
+                _store.Save(_settings);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Warn($"Couldn't save settings: {ex.Message}");
+            }
+        }
+
+        foreach (ToolStripMenuItem item in _intensityMenu.DropDownItems)
+        {
+            item.Checked = (Intensity)item.Tag! == _engine.Intensity;
+        }
+
+        _pauseItem.Text = _engine.IsPaused ? "Resume" : "Pause";
         RefreshStatus();
     }
 
-    private void TogglePause()
+    private void TryApply(AppSettings settings, bool applyAutostart)
     {
-        _engine.IsPaused = !_engine.IsPaused;
-        _pauseItem.Text = _engine.IsPaused ? "Resume" : "Pause";
-        RefreshStatus();
+        try
+        {
+            SettingsApplier.Apply(settings, _engine, applyAutostart ? _autostart : null);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // Registry write refused (e.g. policy). Everything except autostart was applied first.
+            var message = $"Couldn't change start-with-Windows: {ex.Message}";
+            if (_icon is null)
+            {
+                _startupWarnings.Add(message); // shown once the icon exists
+            }
+            else
+            {
+                Warn(message);
+            }
+        }
     }
 
     protected override void ExitThreadCore()

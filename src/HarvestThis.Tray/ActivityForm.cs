@@ -38,6 +38,7 @@ internal sealed class ActivityForm : Form
         _log = log;
         _state = state;
         Text = "harvest-this: recent activity";
+        AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Width = 820;
         Height = 520;

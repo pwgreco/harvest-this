@@ -59,7 +59,8 @@ Effectiveness depends on two properties:
 | `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. Raises `ActionCompleted`/`Faulted` *after* backoff bookkeeping; subscriber exceptions are contained. |
 | `ActivityLog` / `StatusText` | `Core/Activity/` | In-memory record of recent decoys (500) and today's totals, plus the plain-language status lines for the tray. Decoys only, never persisted (a persisted log waits for encrypted state.db). |
 | `TargetingEngine` | `Core/Targeting/` (TODO) | Category weight map; see below. |
-| Tray | `Tray/` | NotifyIcon, settings UI, WebView2 host, composition root. No decision logic. |
+| `AppSettings` / `SettingsStore` / `SettingsApplier` | `Core/Settings/` | Non-sensitive settings (intensity, active hours, enabled modules, autostart, paused) as JSON in `%APPDATA%\harvest-this\settings.json`. Atomic writes; a corrupt file is set aside as `.bad`; values are sanitized on load. `IAutostart` abstracts start-with-Windows. |
+| Tray | `Tray/` | NotifyIcon, Settings and Recent Activity windows, `RunKeyAutostart` (HKCU Run key), WebView2 host, composition root. No decision logic. |
 
 ### Targeting engine (fauxx's "Demographic Distancing Engine")
 

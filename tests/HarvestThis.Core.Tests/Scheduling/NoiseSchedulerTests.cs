@@ -60,6 +60,40 @@ public class NoiseSchedulerTests
     }
 
     [Fact]
+    public void Active_hours_can_change_at_runtime()
+    {
+        var time = TestClock.At(20);
+        var scheduler = Make(time);
+        Assert.True(scheduler.IsActiveTime());
+
+        scheduler.SetActiveHours(8, 18);
+        Assert.False(scheduler.IsActiveTime());
+        Assert.Equal((8, 18), scheduler.ActiveHours);
+
+        scheduler.SetActiveHours(19, 2);
+        Assert.True(scheduler.IsActiveTime());
+        Assert.False(scheduler.SetActiveHours(19, 2)); // unchanged
+        Assert.Throws<ArgumentOutOfRangeException>(() => scheduler.SetActiveHours(0, 24));
+    }
+
+    [Fact]
+    public void Changing_only_the_end_hour_keeps_the_current_window_allowance()
+    {
+        var time = TestClock.At(10);
+        var scheduler = Make(time, Intensity.Medium);
+        time.Advance(TimeSpan.FromMinutes(30)); // ~30 actions saved
+
+        Assert.True(scheduler.SetActiveHours(7, 22));
+        var burst = 0;
+        while (scheduler.TryConsume())
+        {
+            burst++;
+        }
+
+        Assert.InRange(burst, 29, 32);
+    }
+
+    [Fact]
     public void Invalid_hours_are_rejected() =>
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new NoiseScheduler(new SchedulerOptions { ActiveEndHour = 24 }, TestClock.At(10), new Random(0)));

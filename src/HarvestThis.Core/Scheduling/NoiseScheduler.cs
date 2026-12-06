@@ -16,6 +16,8 @@ public sealed class NoiseScheduler
     private readonly Lock _lock = new();
 
     private Intensity _intensity;
+    private int _startHour;
+    private int _endHour;
     private double _tokens;
     private DateTimeOffset _lastRefill;
     private DateTime _windowKey = DateTime.MinValue; // local wall-clock start, so DST shifts don't look like a new window
@@ -31,6 +33,8 @@ public sealed class NoiseScheduler
         _time = time;
         _random = random;
         _intensity = options.Intensity;
+        _startHour = options.ActiveStartHour;
+        _endHour = options.ActiveEndHour;
         _lastRefill = time.GetLocalNow();
         lock (_lock)
         {
@@ -53,6 +57,41 @@ public sealed class NoiseScheduler
     }
 
     private int Rate => IntensityProfile.ActionsPerHour(_intensity);
+
+    public (int Start, int End) ActiveHours
+    {
+        get { lock (_lock) { return (_startHour, _endHour); } }
+    }
+
+    /// <summary>
+    /// Changes active hours at runtime. Returns false if nothing changed. If only the end hour changes,
+    /// the current window (allowance, hourly count, jitter) is kept. A new start hour starts a new window.
+    /// </summary>
+    public bool SetActiveHours(int startHour, int endHour)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(startHour);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(startHour, 23);
+        ArgumentOutOfRangeException.ThrowIfNegative(endHour);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(endHour, 23);
+        lock (_lock)
+        {
+            if (startHour == _startHour && endHour == _endHour)
+            {
+                return false;
+            }
+
+            var startChanged = startHour != _startHour;
+            _startHour = startHour;
+            _endHour = endHour;
+            if (startChanged)
+            {
+                _windowKey = DateTime.MinValue;
+            }
+
+            ActiveWindowLocked(_time.GetLocalNow());
+            return true;
+        }
+    }
 
     public bool IsActiveTime()
     {
@@ -181,7 +220,7 @@ public sealed class NoiseScheduler
     /// </summary>
     private (DateTimeOffset Start, DateTimeOffset End)? ActiveWindowLocked(DateTimeOffset now)
     {
-        int s = _options.ActiveStartHour, e = _options.ActiveEndHour;
+        int s = _startHour, e = _endHour;
         var midnight = new DateTimeOffset(now.Date, now.Offset);
         DateTimeOffset baseStart, baseEnd;
         if (s == e)

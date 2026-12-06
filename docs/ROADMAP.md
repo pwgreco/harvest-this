@@ -49,7 +49,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M2: Activity visibility: tray tooltip and menu status, a Recent Activity window,
   last-error display. In memory only; a persisted action log is sensitive and waits for
   the encrypted state.db (M5)
-- [ ] M3: Settings UI (intensity, active hours, modules) persisted to settings.json;
+- [x] M3: Settings UI (intensity, active hours, modules) persisted to settings.json;
   autostart toggle (Run key)
 - [ ] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
 - [ ] M5: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port

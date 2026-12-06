@@ -14,6 +14,13 @@ It never clicks ads, never logs in, never touches your real browser profile, and
 sends telemetry. It rate-limits itself so no site gets hammered. All decoy content comes
 from curated lists, filtered against harmful and sensitive topics.
 
+## Settings
+
+Right-click the tray icon and choose **Settings…** to set intensity, active hours, which
+modules run, and whether to start with Windows. Settings are saved to
+`%APPDATA%\harvest-this\settings.json`. The Intensity menu and Pause/Resume save
+automatically too.
+
 ## Is it working?
 
 - **Tray tooltip:** hover over the shield icon. It shows Running, Paused or Sleeping, the

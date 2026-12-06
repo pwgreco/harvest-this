@@ -21,7 +21,8 @@ public sealed class NoiseEngine
     /// <summary>Sleeps are cut into chunks this long, so pause and intensity changes apply promptly.</summary>
     internal static readonly TimeSpan SleepChunk = TimeSpan.FromSeconds(5);
 
-    private readonly IReadOnlyList<INoiseSource> _sources;
+    private readonly IReadOnlyList<INoiseSource> _allSources;
+    private volatile IReadOnlyList<INoiseSource> _sources;
     private readonly SafetyFilter _safety;
     private readonly NoiseScheduler _scheduler;
     private readonly RateLimiter _rateLimiter;
@@ -42,6 +43,7 @@ public sealed class NoiseEngine
         Random random,
         Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
+        _allSources = sources;
         _sources = sources;
         _safety = safety;
         _scheduler = scheduler;
@@ -57,8 +59,11 @@ public sealed class NoiseEngine
         get => _isPaused;
         set
         {
-            _isPaused = value;
-            Interlocked.Increment(ref _controlVersion);
+            if (_isPaused != value)
+            {
+                _isPaused = value;
+                Interlocked.Increment(ref _controlVersion);
+            }
         }
     }
 
@@ -67,12 +72,43 @@ public sealed class NoiseEngine
         get => _scheduler.Intensity;
         set
         {
-            _scheduler.Intensity = value;
-            Interlocked.Increment(ref _controlVersion);
+            if (_scheduler.Intensity != value)
+            {
+                _scheduler.Intensity = value;
+                Interlocked.Increment(ref _controlVersion);
+            }
         }
     }
 
     public bool IsActiveTime => _scheduler.IsActiveTime();
+
+    /// <summary>Names of all sources the engine was built with.</summary>
+    public IReadOnlyList<string> AvailableSources => _allSources.Select(s => s.Name).ToList();
+
+    /// <summary>Names of the sources currently in use.</summary>
+    public IReadOnlyList<string> EnabledSources => _sources.Select(s => s.Name).ToList();
+
+    public (int Start, int End) ActiveHours => _scheduler.ActiveHours;
+
+    public void SetActiveHours(int startHour, int endHour)
+    {
+        if (_scheduler.SetActiveHours(startHour, endHour))
+        {
+            Interlocked.Increment(ref _controlVersion);
+        }
+    }
+
+    /// <summary>Restricts the engine to the named sources. Unknown names are ignored.</summary>
+    public void SetEnabledSources(IEnumerable<string> names)
+    {
+        var set = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+        var next = _allSources.Where(s => set.Contains(s.Name)).ToList();
+        if (!next.SequenceEqual(_sources))
+        {
+            _sources = next;
+            Interlocked.Increment(ref _controlVersion);
+        }
+    }
 
     /// <summary>Raised after each attempted action, for UI status and local logging. May fire on any thread.</summary>
     public event Action<NoiseAction, ExecutionResult>? ActionCompleted;
@@ -136,13 +172,14 @@ public sealed class NoiseEngine
     /// <summary>Runs at most one session and returns how long to wait before the next one.</summary>
     internal async Task<TimeSpan> RunOnceAsync(CancellationToken cancellationToken)
     {
-        if (_isPaused || _sources.Count == 0 || !_scheduler.IsActiveTime())
+        var sources = _sources;
+        if (_isPaused || sources.Count == 0 || !_scheduler.IsActiveTime())
         {
             return IdlePoll;
         }
 
         var started = _time.GetUtcNow();
-        var session = _sources[_random.Next(_sources.Count)].GenerateSession(_random);
+        var session = sources[_random.Next(sources.Count)].GenerateSession(_random);
         var executed = 0;
 
         foreach (var action in session.Actions)
