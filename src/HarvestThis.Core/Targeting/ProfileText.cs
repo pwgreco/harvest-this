@@ -50,6 +50,54 @@ public static class ProfileText
     public static string Snapshot(AdProfileSnapshot snapshot, TimeZoneInfo zone) =>
         string.Create(CultureInfo.CurrentCulture, $"{TimeZoneInfo.ConvertTime(snapshot.At, zone):d MMM yyyy}, {snapshot.Platform}: {snapshot.Categories.Count} {(snapshot.Categories.Count == 1 ? "category" : "categories")}");
 
+    /// <summary>
+    /// Plain-language effect lines for the profile window: one per platform, then a caveat.
+    /// "Google, 12 Nov to 6 Dec: 2 new (Fashion, Pets), 1 gone (Gaming); 60% the same. Your interests listed: 2, now 1."
+    /// </summary>
+    public static IReadOnlyList<string> Effect(IReadOnlyList<PlatformEffect> effects, TimeZoneInfo zone, DateTimeOffset asOf)
+    {
+        ArgumentNullException.ThrowIfNull(effects);
+        if (effects.Count == 0)
+        {
+            return ["Import an ad profile to start measuring. Import again in a few weeks to see what changed."];
+        }
+
+        var lines = new List<string>();
+        foreach (var e in effects)
+        {
+            if (e.State != EffectState.Available)
+            {
+                lines.Add(ReferenceEquals(e.Baseline, e.Latest)
+                    ? $"{e.Platform}: one import so far. Import again in a few weeks to compare."
+                    : $"{e.Platform}: imports so far are less than a day apart. Import again in a few weeks to compare.");
+                continue;
+            }
+
+            var span = string.Create(CultureInfo.CurrentCulture, $"{TimeZoneInfo.ConvertTime(e.Baseline!.At, zone):d MMM} to {TimeZoneInfo.ConvertTime(e.Latest!.At, zone):d MMM}");
+            var change = e.Added.Count == 0 && e.Removed.Count == 0
+                ? "no change"
+                : string.Join(", ", new[] { Changed(e.Added, "new"), Changed(e.Removed, "gone") }.Where(s => s.Length > 0));
+            var line = string.Create(CultureInfo.CurrentCulture, $"{e.Platform}, {span}: {change}; {e.Overlap:P0} the same.");
+            if (e.OwnBefore is { } before && e.OwnNow is { } now && before + now > 0)
+            {
+                line += $" Your interests listed: {before}, now {now}.";
+            }
+
+            if (asOf - e.Latest.At > AdProfileLayer.MaxAge)
+            {
+                line += " The latest import is over 90 days old: import again for a current picture.";
+            }
+
+            lines.Add(line);
+        }
+
+        lines.Add("Platforms also change on their own, so treat this as a sign of movement, not proof.");
+        return lines;
+    }
+
+    private static string Changed(IReadOnlyList<Category> categories, string word) =>
+        categories.Count == 0 ? string.Empty : $"{categories.Count} {word} ({string.Join(", ", categories.Select(Category))})";
+
     private static string Title(string code)
     {
         var words = code.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()).ToArray();

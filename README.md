@@ -44,6 +44,10 @@ optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
   avoid those and favour the rest. Import again later to see whether they changed. Only the
   labels the app recognises are kept, for up to 180 days; labels about sensitive subjects
   are dropped. An import's effect fades out after 45 days and ends at 90.
+- **Is it working?** Once a platform has two imports a day or more apart, the window shows
+  what changed between the earliest kept import and the latest: categories that appeared or went away, how
+  much stayed the same, and how many of your own interests are still listed. Platforms also
+  change on their own, so it's a sign of movement, not proof.
 
 ## Is it working?
 

@@ -25,6 +25,7 @@ internal sealed class ProfileForm : Form
     private readonly TextBox _paste = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Width = 420, Height = 110, AcceptsReturn = true };
     private readonly Label _preview = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText };
     private readonly ListBox _imports = new() { Width = 420, Height = 70 };
+    private readonly Label _effect = new() { AutoSize = true, MaximumSize = new Size(420, 0) };
 
     public ProfileForm(TargetingInputs inputs, Action<SelfReport?> saveSelfReport, Action<AdProfileSnapshot> addSnapshot, Action deleteSnapshots, TimeProvider time, bool canStore)
     {
@@ -89,6 +90,7 @@ internal sealed class ProfileForm : Form
             LoadSelfReport(null);
             _inputs.SelfReport = null;
             _saveSelfReport(null);
+            RefreshEffect();
         };
         var aboutButtons = new FlowLayoutPanel { AutoSize = true };
         aboutButtons.Controls.Add(saveAbout);
@@ -124,6 +126,7 @@ internal sealed class ProfileForm : Form
         import.Controls.Add(importButtons);
         import.Controls.Add(_imports);
         layout.Controls.Add(Group("Imported ad profiles", import));
+        layout.Controls.Add(Group("Is it working?", _effect));
 
         var close = new Button { Text = "Close", DialogResult = DialogResult.Cancel, AutoSize = true, Anchor = AnchorStyles.Right };
         CancelButton = close;
@@ -180,6 +183,7 @@ internal sealed class ProfileForm : Form
         var saved = report.IsEmpty ? null : report;
         _inputs.SelfReport = saved;
         _saveSelfReport(saved);
+        RefreshEffect();
     }
 
     private void Import()
@@ -209,6 +213,14 @@ internal sealed class ProfileForm : Form
         {
             _imports.Items.Add("No imports yet.");
         }
+
+        RefreshEffect();
+    }
+
+    private void RefreshEffect()
+    {
+        var effects = ProfileEffect.Compute(_inputs.Snapshots, _inputs.SelfReport);
+        _effect.Text = string.Join(Environment.NewLine, ProfileText.Effect(effects, _time.LocalTimeZone, _time.GetUtcNow()));
     }
 
     private sealed record Choice<T>(T Value, string Label)

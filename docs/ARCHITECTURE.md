@@ -111,6 +111,13 @@ state.db (`self_report` and `ad_snapshots` tables).
   below 0.5 for the persona's own interests. fauxx's stacked numbers reach ×0.003, which
   makes the decoys the exact complement of the user: the same holes in every persona, which
   can be read as negative space, and personas that never browse what they claim to like.
+- **Effect measurement (M8b, `ProfileEffect`):** per platform, compares the earliest kept
+  import with the latest (at least a day apart): categories added and gone, Jaccard overlap,
+  and how many of the user's self-reported interests each lists. These are shown under *Is it
+  working?* in the profile window (`ProfileText.Effect`), with the caveat that platforms change
+  on their own. fauxx's Laplace-smoothed KL drift is computed too (`PlatformEffect.Drift`) but
+  not shown, since a number in nats means little to a user. Computed on demand from the stored imports;
+  nothing new is stored.
 
 **Built in M5b: layers 0 and 3.**
 - **Categories:** 25 of fauxx's 32. MEDICAL, LEGAL, POLITICS, RELATIONSHIPS_DATING,

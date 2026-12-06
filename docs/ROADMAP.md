@@ -84,7 +84,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
   ad pollution as page views only (module 2)
 - [x] M7: DNS noise (module 5)
 - [x] M8a: Targeting layers 1–2: self-report and pasted ad-profile import ("Your profile")
-- [ ] M8b: Effect measurement (compare imported ad profiles over time)
+- [x] M8b: Effect measurement (compare imported ad profiles over time)
 - [ ] M8c: App signals (module 6)
 - [ ] M9: Power and metered-network awareness; winget manifest; code signing
 
@@ -97,3 +97,5 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
   user's close and confirmed categories, and avoid personas with the user's own profession
   and age range (M8a realism review). Layers 1–2 are already clamped and spare the persona's
   interests, so this is polish.
+- A control series for effect measurement (fauxx's "control" imports from an account that
+  gets no decoys), to tell the decoys' effect apart from the platform's own changes.
