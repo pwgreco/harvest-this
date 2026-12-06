@@ -1,0 +1,86 @@
+using System.Globalization;
+using HarvestThis.Core.Execution;
+using HarvestThis.Core.Scheduling;
+
+namespace HarvestThis.Core.Activity;
+
+/// <summary>Plain-language status lines for the tray. Pure functions, so they can be tested.</summary>
+public static class StatusText
+{
+    /// <summary>NotifyIcon tooltips are limited to 127 characters.</summary>
+    public const int MaxTooltipLength = 127;
+
+    public static string State(bool paused, bool active) =>
+        paused ? "Paused" : active ? "Running" : "Sleeping (outside active hours)";
+
+    public static string Tooltip(bool paused, bool active, Intensity intensity, ActivityTotals today, ActivityEntry? last, DateTimeOffset now)
+    {
+        var text = $"harvest-this: {State(paused, active)}\n{intensity} · {today.Succeeded} decoys today";
+        if (last is not null)
+        {
+            text += $"\nLast: {Ago(last.At, now)}";
+        }
+
+        return Truncate(text, MaxTooltipLength);
+    }
+
+    public static string TodayLine(ActivityTotals t)
+    {
+        var line = $"Today: {t.Succeeded} decoys sent";
+        var problems = new List<string>();
+        if (t.Blocked > 0)
+        {
+            problems.Add($"{t.Blocked} blocked");
+        }
+
+        if (t.Throttled > 0)
+        {
+            problems.Add($"{t.Throttled} throttled");
+        }
+
+        if (t.Failed > 0)
+        {
+            problems.Add($"{t.Failed} failed");
+        }
+
+        return problems.Count == 0 ? line : $"{line} ({string.Join(", ", problems)})";
+    }
+
+    public static string LastLine(ActivityEntry? last, DateTimeOffset now) =>
+        last is null
+            ? "Last: nothing yet"
+            : Truncate($"Last: \"{last.Query ?? last.Host}\" on {SiteName(last.Host)}, {Ago(last.At, now)} — {Describe(last.Outcome)}", 100);
+
+    public static string Describe(ExecutionOutcome outcome) => outcome switch
+    {
+        ExecutionOutcome.Success => "ok",
+        ExecutionOutcome.Throttled => "site busy, backing off",
+        ExecutionOutcome.Blocked => "site refused, backing off",
+        _ => "failed",
+    };
+
+    /// <summary>"google" for www.google.com, "yahoo" for search.yahoo.com.</summary>
+    public static string SiteName(string host)
+    {
+        var parts = host.Split('.');
+        return parts.Length >= 2 ? parts[^2] : host;
+    }
+
+    public static string Ago(DateTimeOffset at, DateTimeOffset now)
+    {
+        var d = now - at;
+        if (d < TimeSpan.FromMinutes(1))
+        {
+            return "just now";
+        }
+
+        if (d < TimeSpan.FromHours(1))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{(int)d.TotalMinutes} min ago");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{(int)d.TotalHours} h ago");
+    }
+
+    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+}

@@ -26,7 +26,7 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   added once their format is stable (they say on-disk and interface formats may still change).
   Their `device_interop_vector.json` would be the test fixture.
 - **Storage:** non-sensitive settings go in JSON at `%APPDATA%\harvest-this\settings.json`.
-  Sensitive data goes in SQLite at `%APPDATA%\harvest-this\state.db` from M4 on:
+  Sensitive data goes in SQLite at `%APPDATA%\harvest-this\state.db` from M5 on:
   self-reported demographics, imported ad profiles and the action log, with those fields
   encrypted (AES-GCM) under a key wrapped with DPAPI (`ProtectedData`, CurrentUser scope).
   No SQLCipher.
@@ -46,8 +46,9 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M1: Intensity levels (Low 12 / Medium 60 / High 200 / Max 500 actions per hour),
   session-based scheduling (bursts, topic-switch pauses, hourly cap, active hours), more
   search engines, intensity menu in the tray
-- [ ] M2: Activity visibility: tray tooltip stats, a Recent Activity window, and a local
-  log file of decoy actions only
+- [x] M2: Activity visibility: tray tooltip and menu status, a Recent Activity window,
+  last-error display. In memory only; a persisted action log is sensitive and waits for
+  the encrypted state.db (M5)
 - [ ] M3: Settings UI (intensity, active hours, modules) persisted to settings.json;
   autostart toggle (Run key)
 - [ ] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)

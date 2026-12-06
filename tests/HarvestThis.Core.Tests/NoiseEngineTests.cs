@@ -195,6 +195,36 @@ public class NoiseEngineTests
     }
 
     [Fact]
+    public async Task Throwing_subscriber_cannot_skip_backoff()
+    {
+        var rig = Build(new FakeSource("a"), new RecordingExecutor(new ExecutionResult(ExecutionOutcome.Throttled)));
+        rig.Engine.ActionCompleted += (_, _) => throw new InvalidOperationException("ui teardown");
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.True(rig.Limiter.TimeUntilAllowed("search.example") >= TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task Activity_log_attached_to_engine_records_actions_and_faults()
+    {
+        var rig = Build(new FakeSource("a", "b"));
+        var log = new HarvestThis.Core.Activity.ActivityLog(rig.Time);
+        log.Attach(rig.Engine);
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(["b", "a"], log.Recent().Select(e => e.Query));
+        Assert.Equal(2, log.Today().Succeeded);
+
+        rig.Executor.Override = _ => throw new InvalidOperationException("boom");
+        using var cts = new CancellationTokenSource();
+        log.Changed += () => cts.Cancel();
+        await rig.Engine.RunAsync(cts.Token);
+        Assert.Contains("boom", log.LastFault()!.Value.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Sleep_ends_early_when_intensity_changes()
     {
         var rig = Build(new FakeSource("a"));

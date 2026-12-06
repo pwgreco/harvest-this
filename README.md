@@ -14,6 +14,28 @@ It never clicks ads, never logs in, never touches your real browser profile, and
 sends telemetry. It rate-limits itself so no site gets hammered. All decoy content comes
 from curated lists, filtered against harmful and sensitive topics.
 
+## Is it working?
+
+- **Tray tooltip:** hover over the shield icon. It shows Running, Paused or Sleeping, the
+  intensity, today's decoy count and when the last one went out.
+- **Right-click menu:** the top lines show today's count, plus how many were blocked or
+  throttled, and the last decoy query with its result.
+- **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists the
+  most recent decoys sent (up to 500) with the time, query, site and result, plus the last
+  error if there was one.
+  It shows decoys only (never your own browsing), and it's kept in memory, so it's cleared
+  when the app exits.
+- **Sleeping** is normal outside active hours. Activity starts between 07:00 and 08:30
+  and stops between about 22:00 and 23:00, varying each day so the pattern isn't
+  machine-regular.
+- **Blocked** means a search engine refused the request (a CAPTCHA or 403). **Throttled**
+  means it pushed back or didn't respond. Either way the app backs off from that engine
+  automatically: from 2 minutes up to 6 hours, or longer if the site asks.
+
+Whether the noise actually changes your ad profile is a slower question. Plain HTTP decoys
+share your IP but not your browser cookies. Profile-level effects start with the WebView2
+personas (M4 and M5), and M8 adds a before/after comparison of your exported ad profiles.
+
 ## Develop
 
 Development works from WSL/Linux or Windows with the .NET 10 SDK.

@@ -181,8 +181,9 @@ public sealed class NoiseEngine
 
             var result = await _executor.ExecuteAsync(action, cancellationToken).ConfigureAwait(false);
             executed++;
-            ActionCompleted?.Invoke(action, result);
 
+            // Backoff bookkeeping happens before notifying subscribers, so UI code can never skip it.
+            var stopSession = false;
             if (result.Outcome is ExecutionOutcome.Throttled or ExecutionOutcome.Blocked)
             {
                 var blocked = result.Outcome == ExecutionOutcome.Blocked;
@@ -192,16 +193,44 @@ public sealed class NoiseEngine
                     _rateLimiter.Penalize(responder, result.RetryAfter, blocked);
                 }
 
-                break;
+                stopSession = true;
             }
-
-            if (result.Outcome == ExecutionOutcome.Success)
+            else if (result.Outcome == ExecutionOutcome.Success)
             {
                 _rateLimiter.ReportSuccess(host);
+            }
+
+            Notify(action, result);
+            if (stopSession)
+            {
+                break;
             }
         }
 
         return _scheduler.BreakAfterSession(executed, _time.GetUtcNow() - started);
+    }
+
+    private void Notify(NoiseAction action, ExecutionResult result)
+    {
+        try
+        {
+            ActionCompleted?.Invoke(action, result);
+        }
+#pragma warning disable CA1031 // Subscriber failures (e.g. UI teardown races) must not affect the engine.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            try
+            {
+                Faulted?.Invoke(ex);
+            }
+#pragma warning disable CA1031
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // Ignore: nothing more we can do.
+            }
+        }
     }
 
     private bool StopRequested(CancellationToken cancellationToken) =>

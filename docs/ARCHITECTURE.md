@@ -56,7 +56,8 @@ Effectiveness depends on two properties:
 | `NoiseScheduler` | `Core/Scheduling/` | When: intensity-rate token bucket (at most 1 h saved, resets daily, ≤2× rate per hour), active hours with a 2-min end margin, gaps inside a session, and rate-matched breaks between sessions. |
 | `RateLimiter` | `Core/Execution/` | Global spacing (2 s), per-host spacing (15 s), per-host rolling hourly cap (60), exponential backoff (throttle 2 min base, block 30 min base, max 6 h), and server `Retry-After` always honored. |
 | `INoiseExecutor` | `Core/Execution/` | Performs an action and classifies the result: Success, Throttled (429/5xx/timeout), Blocked (403/999/CAPTCHA page) or Failed. `HttpNoiseExecutor` sends Edge-like headers (`BrowserIdentity`); a `WebView2NoiseExecutor` goes in Tray because it is Windows-only. |
-| `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. |
+| `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. Raises `ActionCompleted`/`Faulted` *after* backoff bookkeeping; subscriber exceptions are contained. |
+| `ActivityLog` / `StatusText` | `Core/Activity/` | In-memory record of recent decoys (500) and today's totals, plus the plain-language status lines for the tray. Decoys only, never persisted (a persisted log waits for encrypted state.db). |
 | `TargetingEngine` | `Core/Targeting/` (TODO) | Category weight map; see below. |
 | Tray | `Tray/` | NotifyIcon, settings UI, WebView2 host, composition root. No decision logic. |
 
