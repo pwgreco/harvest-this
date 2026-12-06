@@ -328,4 +328,39 @@ public class SearchQueryNoiseSourceTests
             Assert.All(queries, q => Assert.True(Safety.IsAllowedText(QueryBank.Resolve(q, 2026)), $"{category}: {q}"));
         }
     }
+
+    [Fact]
+    public void Sessions_click_a_result_at_the_persona_rate_on_the_last_page_only()
+    {
+        var source = Make();
+        var random = new Random(5);
+        var clicks = 0;
+        const int sessions = 2000;
+        for (var i = 0; i < sessions; i++)
+        {
+            var actions = source.GenerateSession(random).Actions;
+            Assert.All(actions.Take(actions.Count - 1), a => Assert.False(a.ClickResult));
+            Assert.All(actions, a => Assert.Equal(0, a.FollowLinks));
+            if (actions.Count > 0 && actions[^1].ClickResult)
+            {
+                clicks++;
+            }
+        }
+
+        Assert.InRange(clicks / (double)sessions, PersonaHabits.Default.ClickChance - 0.05, PersonaHabits.Default.ClickChance + 0.05);
+    }
+
+    [Fact]
+    public void Click_rate_follows_the_persona_habit()
+    {
+        foreach (var id in new[] { "p-one", "p-two", "p-three" })
+        {
+            var persona = MakePersona(id, Category.Cooking);
+            var source = Make(targeting: new FixedTargeting(persona));
+            var random = new Random(11);
+            var clicks = Enumerable.Range(0, 1500).Count(_ => source.GenerateSession(random).Actions is [.., var last] && last.ClickResult);
+            var expected = PersonaHabits.For(persona).ClickChance;
+            Assert.InRange(clicks / 1500.0, expected - 0.05, expected + 0.05);
+        }
+    }
 }

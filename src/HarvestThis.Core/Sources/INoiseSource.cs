@@ -9,6 +9,9 @@ public interface INoiseSource
 {
     string Name { get; }
 
+    /// <summary>Relative share of sessions this source gets among the enabled ones.</summary>
+    double Weight => 1.0;
+
     NoiseSession GenerateSession(Random random);
 }
 

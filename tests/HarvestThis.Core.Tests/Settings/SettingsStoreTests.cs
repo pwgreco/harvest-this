@@ -31,7 +31,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(result.IsFallback);
         Assert.True(result.CanSave);
         Assert.False(result.Settings.StartWithWindows);
-        Assert.Equal(["search"], result.Settings.EnabledModules);
+        Assert.Equal(["search", "browse", "ads"], result.Settings.EnabledModules);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class SettingsStoreTests : IDisposable
     public void Null_modules_fall_back_to_defaults()
     {
         WriteFile("""{ "enabledModules": null }""");
-        Assert.Equal(["search"], new SettingsStore(FilePath).Load().Settings.EnabledModules);
+        Assert.Equal(["search", "browse", "ads"], new SettingsStore(FilePath).Load().Settings.EnabledModules);
     }
 
     [Fact]

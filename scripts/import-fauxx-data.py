@@ -91,6 +91,40 @@ for bank in sorted((fauxx / "query_banks").glob("*.json")):
     kept_categories.append(category)
     print(f"{category:20} {len(clean):4} / {len(queries)}")
 
+# 2b. Domain blocklist (harmful, crisis-line and local/metadata hosts) and private-address patterns.
+blocklist = json.loads((fauxx / "blocklist.json").read_text(encoding="utf-8"))
+(data / "blocked_domains.txt").write_text(
+    header + "# Hosts never visited (exact or any subdomain). From fauxx's blocklist.json domains.\n"
+    + "\n".join(sorted({d.lower() for d in blocklist["domains"]})) + "\n", encoding="utf-8")
+(data / "blocked_host_patterns.txt").write_text(
+    header + "# .NET regular expressions on the host (private and reserved address ranges). From fauxx's blocklist.json patterns.\n"
+    + "\n".join(blocklist.get("patterns", [])) + "\n", encoding="utf-8")
+blocked_domains = {d.lower() for d in blocklist["domains"]} | {d.lower() for d in lines("sensitive_hosts.txt")}
+host_patterns = [re.compile(p) for p in blocklist.get("patterns", []) + lines("sensitive_host_patterns.txt")]
+
+# 2c. Crawl list: pages for visits, cookie saturation and ad pollution, by category.
+from urllib.parse import urlsplit, unquote
+crawl = json.loads((fauxx / "crawl_urls.json").read_text(encoding="utf-8"))
+crawl_rows = []
+seen_urls = set()
+for entry in crawl:
+    category = entry.get("category", "")
+    url = entry.get("url", "").strip()
+    if category not in kept_categories or not url.startswith("https://") or url in seen_urls:
+        continue
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if not host or any(host == d or host.endswith("." + d) for d in blocked_domains) or any(p.search(host) for p in host_patterns):
+        continue
+    if "health" in host or not allowed(host + " " + unquote(parts.path + ("?" + parts.query if parts.query else ""))):
+        continue
+    seen_urls.add(url)
+    crawl_rows.append(f"{category} {url}")
+(data / "crawl_urls.txt").write_text(
+    header + f"# CATEGORY url. {len(crawl_rows)} of {len(crawl)} entries kept (excluded categories and blocked or sensitive URLs dropped).\n"
+    + "\n".join(crawl_rows) + "\n", encoding="utf-8")
+print(f"crawl urls: {len(crawl_rows)} of {len(crawl)}")
+
 # 3. Category popularity (layer 0).
 pop = json.loads((fauxx / "category_popularity.json").read_text(encoding="utf-8"))
 rows = [f"{k} {v}" for k, v in sorted(pop["shares"].items()) if k in kept_categories]

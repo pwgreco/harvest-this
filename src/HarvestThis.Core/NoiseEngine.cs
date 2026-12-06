@@ -183,7 +183,7 @@ public sealed class NoiseEngine
         }
 
         var started = _time.GetUtcNow();
-        var session = sources[_random.Next(sources.Count)].GenerateSession(_random);
+        var session = Targeting.Weighted.Pick(_random, sources, s => s.Weight).GenerateSession(_random);
         var executed = 0;
 
         foreach (var action in session.Actions)

@@ -5,7 +5,7 @@ namespace HarvestThis.Core.Tests.Safety;
 
 public class SafetyFilterTests
 {
-    private static NoiseAction Search(string query, string url = "https://search.example/") =>
+    private static NoiseAction Search(string query, string url = "https://www.bing.com/search") =>
         new(NoiseKind.Search, new Uri(url + "?q=" + Uri.EscapeDataString(query)), "test", query);
 
     [Theory]
@@ -38,6 +38,42 @@ public class SafetyFilterTests
     [Fact]
     public void Allows_benign_query() =>
         Assert.True(new SafetyFilter().IsAllowed(Search("sourdough baking tips")));
+
+    [Theory]
+    [InlineData("www.webmd.com")]
+    [InlineData("webmd.com")]
+    [InlineData("pages.creditkarma.com")]
+    [InlineData("www.menshealth.com")]
+    [InlineData("anyhealthsite.net")]
+    [InlineData("localhost")]
+    [InlineData("192.168.1.10")]
+    [InlineData("10.0.0.1")]
+    [InlineData("router.local")]
+    [InlineData("[fe80::1]")]
+    [InlineData("[::ffff:7f00:1]")]
+    [InlineData("0.0.0.0")]
+    [InlineData("www.bestpharmacy.com")]
+    [InlineData("www.vegascasino.net")]
+    [InlineData("www.ssa.gov")]
+    [InlineData("www.ancestry.com")]
+    [InlineData("www.washingtonpost.com")]
+    public void Blocks_sensitive_and_private_hosts(string host)
+    {
+        var filter = new SafetyFilter();
+        Assert.False(filter.IsAllowedHost(host));
+        Assert.False(filter.IsAllowed(new NoiseAction(NoiseKind.Visit, new Uri($"https://{host}/recipes"), "test")));
+    }
+
+    [Theory]
+    [InlineData("www.seriouseats.com")]
+    [InlineData("www.rei.com")]
+    [InlineData("www.bing.com")]
+    public void Allows_ordinary_hosts(string host) =>
+        Assert.True(new SafetyFilter().IsAllowedHost(host));
+
+    [Fact]
+    public void Custom_terms_skip_the_host_lists() =>
+        Assert.True(new SafetyFilter(["casino"]).IsAllowedHost("www.webmd.com"));
 }
 
 public class SafetyFilterListTests

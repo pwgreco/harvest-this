@@ -5,7 +5,7 @@ namespace HarvestThis.Core.Execution;
 /// hourly cap, and exponential backoff for hosts that throttle or block us. It always honors a
 /// server's Retry-After. Not optional: every executor call goes through it.
 /// </summary>
-public sealed class RateLimiter(TimeProvider time)
+public sealed class RateLimiter(TimeProvider time) : INavigationGate
 {
     private readonly Dictionary<string, DateTimeOffset> _hostNextAllowed = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> _hostStrikes = new(StringComparer.OrdinalIgnoreCase);
@@ -80,6 +80,24 @@ public sealed class RateLimiter(TimeProvider time)
             {
                 _hostNextAllowed[host] = until;
             }
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Report(string host, ExecutionResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        switch (result.Outcome)
+        {
+            case ExecutionOutcome.Throttled:
+                Penalize(host, result.RetryAfter, blocked: false);
+                break;
+            case ExecutionOutcome.Blocked:
+                Penalize(host, result.RetryAfter, blocked: true);
+                break;
+            case ExecutionOutcome.Success:
+                ReportSuccess(host);
+                break;
         }
     }
 

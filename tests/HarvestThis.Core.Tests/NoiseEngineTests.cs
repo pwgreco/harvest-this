@@ -18,6 +18,16 @@ public class NoiseEngineTests
                 NoiseKind.Search, new Uri($"https://search.example/?q={Uri.EscapeDataString(q)}"), Name, q)).ToList());
     }
 
+    private sealed class WeightedSource(string name, double weight) : INoiseSource
+    {
+        public string Name => name;
+
+        public double Weight => weight;
+
+        public NoiseSession GenerateSession(Random random) =>
+            new("topic", [new NoiseAction(NoiseKind.Visit, new Uri($"https://{name}.example/"), name)]);
+    }
+
     private sealed class RecordingExecutor(params ExecutionResult[] results) : INoiseExecutor
     {
         public List<NoiseAction> Executed { get; } = [];
@@ -255,5 +265,54 @@ public class NoiseEngineTests
 
         await rig.Engine.SleepAsync(TimeSpan.FromMinutes(20), CancellationToken.None);
         Assert.True(rig.Time.GetUtcNow() - start <= TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task Activity_log_records_each_followed_page_as_a_visit()
+    {
+        var executor = new RecordingExecutor(new ExecutionResult(
+            ExecutionOutcome.Success, FollowedPages: [new Uri("https://www.rei.com/a"), new Uri("https://www.rei.com/b")]));
+        var rig = Build(new FakeSource("a"), executor);
+        var log = new HarvestThis.Core.Activity.ActivityLog(rig.Time);
+        log.Attach(rig.Engine);
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+
+        var recent = log.Recent();
+        Assert.Equal(3, recent.Count);
+        Assert.Equal(["www.rei.com", "www.rei.com", "search.example"], recent.Select(e => e.Host));
+        Assert.All(recent.Take(2), e =>
+        {
+            Assert.Equal(NoiseKind.Visit, e.Kind);
+            Assert.Equal("fake", e.Source);
+            Assert.Null(e.Query);
+        });
+        Assert.Equal(3, log.Today().Succeeded);
+    }
+
+    [Fact]
+    public async Task Sessions_are_split_by_source_weight()
+    {
+        var time = TestClock.At(12);
+        var engine = new NoiseEngine(
+            [new WeightedSource("heavy", 0.8), new WeightedSource("light", 0.2)],
+            new SafetyFilter(["casino"]),
+            new NoiseScheduler(new SchedulerOptions { Intensity = Intensity.Max, Presence = PresenceOptions.Off }, time, new Random(0)),
+            new RateLimiter(time) { GlobalMinSpacing = TimeSpan.Zero, PerHostMinSpacing = TimeSpan.Zero, PerHostHourlyCap = int.MaxValue },
+            new RecordingExecutor(),
+            time,
+            new Random(1),
+            delay: (d, _) => { time.Advance(d); return Task.CompletedTask; });
+        var counts = new Dictionary<string, int>();
+        engine.ActionCompleted += (a, _) => counts[a.SourceName] = counts.GetValueOrDefault(a.SourceName) + 1;
+        for (var i = 0; i < 1000; i++)
+        {
+            time.Advance(TimeSpan.FromMinutes(5));
+            await engine.RunOnceAsync(CancellationToken.None);
+        }
+
+        var heavy = counts.GetValueOrDefault("heavy") / (double)(counts.GetValueOrDefault("heavy") + counts.GetValueOrDefault("light"));
+        Assert.InRange(heavy, 0.75, 0.85);
     }
 }

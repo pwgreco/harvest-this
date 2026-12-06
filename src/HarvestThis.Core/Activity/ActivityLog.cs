@@ -58,7 +58,15 @@ public sealed class ActivityLog
     /// <summary>Wires this log to an engine's events.</summary>
     public void Attach(NoiseEngine engine)
     {
-        engine.ActionCompleted += (action, result) => Record(action, result.Outcome);
+        engine.ActionCompleted += (action, result) =>
+        {
+            Record(action, result.Outcome);
+            foreach (var page in result.FollowedPages ?? [])
+            {
+                // Each page a browser decoy clicked through to is its own visit.
+                Record(new NoiseAction(NoiseKind.Visit, page, action.SourceName, PersonaId: action.PersonaId), ExecutionOutcome.Success);
+            }
+        };
         engine.Faulted += RecordFault;
     }
 

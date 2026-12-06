@@ -33,6 +33,8 @@ internal static class QueryShaper
         "a", "an", "the", "to", "for", "of", "in", "on", "at", "with", "and", "or", "your", "my",
         "you", "is", "are", "do", "does", "it", "that", "this", "from", "by", "about", "i", "can",
         "be", "should", "will", "into", "their", "its", "vs.",
+        "what", "how", "why", "when", "where", "which", // question words the prefixes didn't catch
+
     };
 
     // Words that pad the end of a listicle title but that people rarely type.

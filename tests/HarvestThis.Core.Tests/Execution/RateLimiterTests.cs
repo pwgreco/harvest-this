@@ -122,4 +122,35 @@ public class RateLimiterTests
 
         Assert.Equal(TimeSpan.FromHours(6), limiter.TimeUntilAllowed("a.example"));
     }
+
+    [Fact]
+    public void Report_maps_outcomes_to_backoff_as_a_navigation_gate()
+    {
+        var time = new FakeTimeProvider();
+        var gate = new RateLimiter(time)
+        {
+            GlobalMinSpacing = TimeSpan.Zero,
+            PerHostMinSpacing = TimeSpan.Zero,
+            BaseBackoff = TimeSpan.FromMinutes(2),
+            BaseBlockBackoff = TimeSpan.FromMinutes(30),
+        };
+
+        gate.Report("t.example", new ExecutionResult(ExecutionOutcome.Throttled));
+        Assert.Equal(TimeSpan.FromMinutes(2), gate.TimeUntilAllowed("t.example"));
+
+        gate.Report("b.example", new ExecutionResult(ExecutionOutcome.Blocked));
+        Assert.Equal(TimeSpan.FromMinutes(30), gate.TimeUntilAllowed("b.example"));
+
+        gate.Report("r.example", new ExecutionResult(ExecutionOutcome.Throttled, RetryAfter: TimeSpan.FromMinutes(10)));
+        Assert.Equal(TimeSpan.FromMinutes(10), gate.TimeUntilAllowed("r.example"));
+
+        gate.Report("f.example", new ExecutionResult(ExecutionOutcome.Failed));
+        Assert.Equal(TimeSpan.Zero, gate.TimeUntilAllowed("f.example"));
+
+        // Success clears the strike count, so the next throttle starts from the base again.
+        time.Advance(TimeSpan.FromMinutes(2));
+        gate.Report("t.example", new ExecutionResult(ExecutionOutcome.Success));
+        gate.Report("t.example", new ExecutionResult(ExecutionOutcome.Throttled));
+        Assert.Equal(TimeSpan.FromMinutes(2), gate.TimeUntilAllowed("t.example"));
+    }
 }

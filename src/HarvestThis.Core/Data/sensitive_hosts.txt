@@ -1,0 +1,140 @@
+# Sites whose visit alone plants a sensitive signal (health, money trouble, caregiving, legal),
+# never visited (exact host or any subdomain). Guardrail 5. Extend generously.
+nfcc.org
+annualcreditreport.com
+creditkarma.com
+agingcare.com
+caring.com
+aplaceformom.com
+silversneakers.com
+aarp.org
+medicare.gov
+ssa.gov
+va.gov
+womenshealthmag.com
+menshealth.com
+health.com
+healthline.com
+webmd.com
+mayoclinic.org
+verywellhealth.com
+verywellmind.com
+verywellfit.com
+everydayhealth.com
+prevention.com
+cspinet.org
+psychologytoday.com
+nolo.com
+findlaw.com
+avvo.com
+legalzoom.com
+babycenter.com
+whattoexpect.com
+thebump.com
+parents.com
+# Health, nutrition-as-health, weight loss and mental health (M6 review).
+aad.org
+foodallergy.org
+examine.com
+chriskresser.com
+livestrong.com
+mindbodygreen.com
+nih.gov
+cdc.gov
+who.int
+fda.gov
+genome.gov
+eatright.org
+bfrb.org
+self.com
+sparkpeople.com
+myfitnesspal.com
+marksdailyapple.com
+agrisafe.org
+gaia.com
+# Credit, debt and lending.
+equifax.com
+experian.com
+transunion.com
+daveramsey.com
+nav.com
+lendingtree.com
+lendio.com
+kabbage.com
+fundera.com
+magnifymoney.com
+consumerfinance.gov
+# Legal, enforcement, complaints and benefits.
+dhs.gov
+sec.gov
+finra.org
+bbb.org
+dol.gov
+hud.gov
+benefitscheckup.org
+# Caregiving and aging.
+eldercare.acl.gov
+ncoa.org
+grandparents.com
+seniorliving.org
+theseniorlist.com
+60plusclub.com
+nextavenue.org
+# Genealogy and DNA (identity, ethnicity and religion inferences).
+ancestry.com
+myheritage.com
+geni.com
+findagrave.com
+familysearch.org
+genealogybank.com
+cyndislist.com
+wikitree.com
+fold3.com
+# Ethnicity-specific museums (ethnicity inference).
+nmaahc.si.edu
+americanindian.si.edu
+# Crypto and speculative trading (gambling-adjacent).
+coinbase.com
+gemini.com
+robinhood.com
+academy.binance.com
+decrypt.co
+coindesk.com
+# Sports betting and betting-adjacent fantasy sites.
+teamrankings.com
+numberfire.com
+fantasyalarm.com
+fantasypros.com
+rotoworld.com
+# Politics, advocacy and policy.
+eff.org
+peta.org
+greenpeace.org
+350.org
+sierraclub.org
+farmaid.org
+biologicaldiversity.org
+nrdc.org
+earthday.org
+taxpolicycenter.org
+taxfoundation.org
+uschamber.com
+ucsusa.org
+1millionwomen.com.au
+# General news, where any followed link can be political.
+nytimes.com
+washingtonpost.com
+theguardian.com
+npr.org
+reuters.com
+apnews.com
+latimes.com
+bbc.com
+bbc.co.uk
+wsj.com
+buzzfeed.com
+theconversation.com
+# Parenting and children.
+kiwico.com
+# Extremism-adjacent forums.
+survivalistboards.com

@@ -26,6 +26,8 @@ public sealed class SafetyFilter
 
     private static readonly char[] Separators = [' ', '+', '/', '?', '&', '=', '-', '_', '.', ',', '\t'];
 
+    private readonly HashSet<string> _blockedDomains;
+    private readonly Regex[] _hostPatterns;
     private readonly HashSet<string> _blockedTerms;
     private readonly string[] _phrases;
     private readonly Regex[] _patterns;
@@ -38,6 +40,14 @@ public sealed class SafetyFilter
             StringComparer.Ordinal);
         if (blockedTerms is null)
         {
+            _blockedDomains = new HashSet<string>(
+                EmbeddedData.ReadLines("blocked_domains.txt").Concat(EmbeddedData.ReadLines("sensitive_hosts.txt"))
+                    .Select(d => d.ToLowerInvariant()),
+                StringComparer.Ordinal);
+            _hostPatterns = EmbeddedData.ReadLines("blocked_host_patterns.txt")
+                .Concat(EmbeddedData.ReadLines("sensitive_host_patterns.txt"))
+                .Select(p => new Regex(p, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
+                .ToArray();
             _phrases = EmbeddedData.ReadLines("harmful_phrases.txt")
                 .Concat(EmbeddedData.ReadLines("sensitive_phrases.txt"))
                 .Select(p => Joined(Normalize(p)))
@@ -49,6 +59,8 @@ public sealed class SafetyFilter
         }
         else
         {
+            _blockedDomains = [];
+            _hostPatterns = [];
             _phrases = [];
             _patterns = [];
         }
@@ -57,7 +69,7 @@ public sealed class SafetyFilter
     public bool IsAllowed(NoiseAction action)
     {
         var host = action.Target.Host;
-        if (AdHostFragments.Any(f => host.Contains(f, StringComparison.OrdinalIgnoreCase)))
+        if (AdHostFragments.Any(f => host.Contains(f, StringComparison.OrdinalIgnoreCase)) || !IsAllowedHost(host))
         {
             return false;
         }
@@ -69,6 +81,39 @@ public sealed class SafetyFilter
 
         // Host labels count too: a redirect to casino.example.com must be caught even with an empty path.
         return IsAllowedText($"{action.Query} {action.Target.Host} {Uri.UnescapeDataString(action.Target.PathAndQuery)}");
+    }
+
+    /// <summary>
+    /// False for blocked or sensitive sites (the host or any parent domain is listed), private or
+    /// reserved addresses, any IPv6 literal (decoys only ever visit names), and any host with
+    /// "health" in its name.
+    /// </summary>
+    public bool IsAllowedHost(string host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        var h = host.Trim().TrimEnd('.').ToLowerInvariant();
+        if (h.Length == 0 || h == "localhost" || h.Contains("health", StringComparison.Ordinal)
+            || h.StartsWith('[') || h.Contains(':', StringComparison.Ordinal) || h.StartsWith("0.", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        for (var d = h; d.Length > 0; d = d.IndexOf('.', StringComparison.Ordinal) is var i and >= 0 ? d[(i + 1)..] : string.Empty)
+        {
+            if (_blockedDomains.Contains(d))
+            {
+                return false;
+            }
+        }
+
+        try
+        {
+            return !_hostPatterns.Any(p => p.IsMatch(h));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Checks free text (a query, a corpus line) against the word, phrase and pattern lists.</summary>

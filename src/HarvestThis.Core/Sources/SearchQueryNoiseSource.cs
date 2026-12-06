@@ -17,6 +17,8 @@ namespace HarvestThis.Core.Sources;
 /// <see cref="QueryShaper"/> into what people type. The public corpus never goes out verbatim
 /// as a rule. Follow-ups reformulate the opener or move to a related line, and carry the previous
 /// results page as Referer. Exact queries don't repeat within the recent window.</item>
+/// <item>About 45% of sessions end by opening an organic result from the last results page (a
+/// browser executor does it, only on curated sites, never an ad: see <c>LinkPicker</c>).</item>
 /// </list>
 /// </summary>
 /// <remarks>
@@ -72,6 +74,9 @@ public sealed class SearchQueryNoiseSource : INoiseSource
 
     public string Name => "search";
 
+    /// <summary>Search is most of a day's decoy sessions (visits and ad page views share the rest).</summary>
+    public double Weight => 0.5;
+
     public SearchEngine PrimaryEngine => _primary;
 
     public NoiseSession GenerateSession(Random random)
@@ -107,11 +112,17 @@ public sealed class SearchQueryNoiseSource : INoiseSource
 
         var actions = new List<NoiseAction>(queries.Count);
         Uri? previous = null;
-        foreach (var query in queries)
+        var habits = PersonaHabits.For(target.Persona);
+        var click = random.NextDouble() < habits.ClickChance;
+        for (var i = 0; i < queries.Count; i++)
         {
+            var query = queries[i];
             Remember(query);
             var url = engine.BuildUrl(query, NewGuid(random));
-            actions.Add(new NoiseAction(NoiseKind.Search, url, Name, query, previous, ResultsDwell(random), target.Persona?.Id));
+            var last = i == queries.Count - 1;
+            actions.Add(new NoiseAction(
+                NoiseKind.Search, url, Name, query, previous, ResultsDwell(random, habits.DwellScale), target.Persona?.Id,
+                ClickResult: last && click));
             previous = url;
         }
 
@@ -226,21 +237,7 @@ public sealed class SearchQueryNoiseSource : INoiseSource
     }
 
     /// <summary>Time spent looking at a results page: lognormal, median 8 s, resampled into 3–30 s.</summary>
-    internal static TimeSpan ResultsDwell(Random random)
-    {
-        for (var i = 0; i < 20; i++)
-        {
-            var u1 = 1.0 - random.NextDouble();
-            var z = Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * random.NextDouble());
-            var seconds = 8.0 * Math.Exp(0.6 * z);
-            if (seconds is >= 3 and <= 30)
-            {
-                return TimeSpan.FromSeconds(seconds);
-            }
-        }
-
-        return TimeSpan.FromSeconds(8);
-    }
+    internal static TimeSpan ResultsDwell(Random random, double scale = 1.0) => DwellTime.Sample(random, 8, 3, 30, scale);
 
     private static Guid NewGuid(Random random)
     {

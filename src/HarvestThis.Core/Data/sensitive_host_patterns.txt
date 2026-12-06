@@ -1,0 +1,33 @@
+# .NET regular expressions on the (lower-cased) host. A backstop against sensitive sites that
+# aren't listed by name (guardrail 5): broader than any allow-list on purpose. Not from fauxx.
+(^|\.)(nih|cdc|fda|hhs|medicare|medicaid|ssa|va|uscis|dhs|ice|cbp|justice|uscourts)\.gov$
+pharm
+clinic
+hospital
+medical
+medicine
+doctor
+dental
+dentist
+therap
+rehab
+pregnan
+fertility
+casino
+betting
+sportsbook
+poker
+dating
+loan
+debt
+credit
+lawyer
+attorney
+lawfirm
+legal
+church
+bible
+mosque
+synagogue
+election
+vote

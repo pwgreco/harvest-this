@@ -186,7 +186,8 @@ public class BrowserProfilesAndIdentityTests
     {
         var random = new Random(1);
         var dwells = Enumerable.Range(0, 5000).Select(_ => SearchQueryNoiseSource.ResultsDwell(random)).ToList();
-        Assert.All(dwells, d => Assert.InRange(d, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30)));
-        Assert.InRange(dwells.Average(d => d.TotalSeconds), 7, 11);
+        Assert.All(dwells, d => Assert.InRange(d, TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(90)));
+        Assert.InRange(dwells.Count(d => d <= TimeSpan.FromSeconds(30)) / 5000.0, 0.94, 0.98); // a few long looks
+        Assert.InRange(dwells.Average(d => d.TotalSeconds), 7, 12);
     }
 }

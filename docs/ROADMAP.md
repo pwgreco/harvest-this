@@ -4,7 +4,16 @@
 
 The repo owner decides these. Agents: raise them, don't settle them silently.
 
-None right now.
+- **Which sites may decoys open? (raised in M6)** Result clicks and followed links only go to
+  sites on the curated crawl list (about 1,780 pages on about 1,440 sites). That's safe, but
+  trackers only ever see clicks to that fixed set, never to Wikipedia, Reddit, YouTube or
+  forums. To keep politics out, general news sites (NYT, Washington Post, Guardian, NPR,
+  Reuters, AP, BBC, WSJ and others) were also removed, since any followed link on them can be
+  political. The options are:
+  1. Keep it curated-only (today's behaviour).
+  2. Widen the allow-list with a safety-filtered Tranco top-sites list. This also enables
+     popularity weighting, as fauxx does.
+  3. Allow news sites back, opening the listed page only and following no links.
 
 ## Decisions (2026-12-06)
 
@@ -58,9 +67,15 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
   fauxx query banks; generative queries instead of fixed templates); per-persona profile
   and engine
 - [x] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts
-- [ ] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
+- [x] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
   ad pollution as page views only (module 2)
 - [ ] M7: DNS noise (module 5)
 - [ ] M8: Targeting layers 1–2 (self-report, ad-profile import), app signals (module 6),
   effect measurement (compare imported ad profiles over time)
 - [ ] M9: Power and metered-network awareness; winget manifest; code signing
+
+## Later (not yet scheduled)
+
+- Second result click in some search sessions (back to the results, open another), as fauxx allows.
+- Popularity weighting of crawl-list sites (needs the Tranco list; see the open question above).
+- Zero follow-up links at Max intensity, so Max spends its budget on breadth.

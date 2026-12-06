@@ -20,7 +20,7 @@ public sealed record AppSettings
     public int ActiveEndHour { get; init; } = 23;
 
     /// <summary>Names of enabled noise modules (<see cref="Sources.INoiseSource.Name"/>).</summary>
-    public IReadOnlyList<string> EnabledModules { get; init; } = ["search"];
+    public IReadOnlyList<string> EnabledModules { get; init; } = ["search", "browse", "ads"];
 
     public bool StartWithWindows { get; init; }
 

@@ -54,13 +54,15 @@ internal sealed class TrayContext : ApplicationContext
         var random = new Random();
         var time = TimeProvider.System;
         var safety = new SafetyFilter();
+        var rateLimiter = new RateLimiter(time);
+        var crawl = new CrawlList(safety);
 
         // Decoys run in hidden WebView2 profiles when the runtime is installed, else over plain HTTP.
         var edgeVersion = WebView2NoiseExecutor.InstalledVersion();
         var http = new HttpNoiseExecutor(_http, BrowserIdentity.ForHost(time, CultureInfo.CurrentUICulture, edgeVersion));
         if (edgeVersion is not null)
         {
-            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety);
+            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety, rateLimiter, crawl);
             _browser.Diagnostic += message => _log?.RecordFault(new InvalidOperationException(message));
         }
         else
@@ -114,11 +116,13 @@ internal sealed class TrayContext : ApplicationContext
                     new Random(StableHash.Of(Environment.MachineName + "|" + Environment.UserName)),
                     targeting,
                     new QueryBank(safety)),
+                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.CookieSaturation),
+                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.AdPollution),
             ],
             safety: safety,
             // The scheduler gets its own Random: the UI thread can reach it via the Intensity setter.
             scheduler: new NoiseScheduler(new SchedulerOptions(), time, new Random()),
-            rateLimiter: new RateLimiter(time),
+            rateLimiter: rateLimiter,
             executor: _executor,
             time: time,
             random: random);

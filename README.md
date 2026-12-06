@@ -5,13 +5,15 @@ generates plausible decoy activity (searches, page views, tracker cookies, DNS l
 rotating synthetic personas. It's a Windows take on the design of
 [fauxx](https://github.com/digital-grease/fauxx) for Android.
 
-> Status: alpha. Search decoys run behind rotating personas, in hidden Edge (WebView2)
-> profiles with a plain-HTTP fallback. Page visits, cookies and DNS noise are still to come.
+> Status: alpha. Search decoys (with the occasional result click), site visits that build
+> up tracker cookies, and ad-supported page views run behind rotating personas, in hidden Edge
+> (WebView2) profiles with a plain-HTTP fallback. DNS noise is still to come.
 > See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What it won't do
 
-It never clicks ads, never logs in or submits forms, never touches your real browser
+It never clicks ads, never logs in or submits forms, only opens search results and links
+on curated sites (never login, account, cart or checkout pages), never touches your real browser
 profile, and sends no telemetry of its own. (Decoy browsing uses Microsoft's WebView2/Edge
 runtime, which may contact Microsoft services, such as updates and SmartScreen checks of
 the decoy URLs, under your Windows settings.) It rate-limits itself so no site gets hammered.

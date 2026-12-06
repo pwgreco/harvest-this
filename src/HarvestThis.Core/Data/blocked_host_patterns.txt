@@ -1,0 +1,27 @@
+# Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
+# .NET regular expressions on the host (private and reserved address ranges). From fauxx's blocklist.json patterns.
+^127\.
+^10\.
+^172\.(1[6-9]|2[0-9]|3[01])\.
+^192\.168\.
+^169\.254\.
+^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.
+^198\.1[89]\.
+^198\.51\.100\.
+^203\.0\.113\.
+^233\.
+^22[4-9]\.
+^23[0-9]\.
+^24[0-9]\.
+^25[0-5]\.
+\.(onion)$
+\.(local)$
+\.(localhost)$
+\.(test)$
+\.(invalid)$
+\.(example)$
+\.(internal)$
+\.(intranet)$
+\.(corp)$
+\.(home)$
+\.(lan)$
