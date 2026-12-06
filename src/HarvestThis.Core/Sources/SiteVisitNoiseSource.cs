@@ -50,7 +50,9 @@ public sealed class RecentVisits(int capacity = RecentVisits.DefaultCapacity)
 /// <summary>
 /// A persona's favourite sites, derived from its id alone so every source agrees on them:
 /// <see cref="PersonaHabits.FavoriteCount"/> sites drawn from the crawl list's pages in its
-/// interest categories.
+/// interest categories, popular sites more likely (weighted sampling without replacement, by the
+/// square root of <see cref="SitePopularity.WeightOf"/>, so mid-ranked sites still make it), each
+/// site once. Never a news site: a news favourite would mean the same section page again and again.
 /// </summary>
 public static class FavoriteSites
 {
@@ -60,13 +62,16 @@ public static class FavoriteSites
         ArgumentNullException.ThrowIfNull(crawl);
         ArgumentNullException.ThrowIfNull(habits);
         var random = new Random(StableHash.Of("favorites|" + persona.Id));
+        var popularity = crawl.Popularity;
         return persona.Interests
-            .SelectMany(c => crawl.For(c).Select(u => (Category: c, Site: CrawlList.SiteOf(u.Host))))
+            .SelectMany(c => crawl.For(c).Where(u => !crawl.IsNewsHost(u.Host)).Select(u => (Category: c, Site: popularity.SiteOf(u.Host))))
             .Distinct()
             .OrderBy(x => x.Category)
             .ThenBy(x => x.Site, StringComparer.Ordinal)
+            .Select(x => (x.Category, x.Site, Key: Math.Log(1 - random.NextDouble()) / Math.Sqrt(popularity.WeightOf(x.Site))))
             .ToList()
-            .OrderBy(_ => random.Next())
+            .OrderByDescending(x => x.Key)
+            .DistinctBy(x => x.Site) // a site in two interest categories counts once, in its best draw
             .Take(habits.FavoriteCount)
             .GroupBy(x => x.Category)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Site).ToList());
@@ -77,11 +82,15 @@ public static class FavoriteSites
 /// Visits pages from the curated <see cref="CrawlList"/>, aimed by the targeting weights, in the
 /// persona's isolated browser profile. One action is one landing page.
 /// <list type="bullet">
+/// <item>Other visits draw a site by its real-web popularity (<see cref="SitePopularity"/>, no
+/// site above 30% of its category), then one of its pages, so big sites come up often and small
+/// ones rarely, as in real browsing.</item>
 /// <item>Each persona has 5–15 favourite sites in its interests (<see cref="PersonaHabits"/>),
 /// which get 30–60% of its visits in those categories, repeats allowed, as people return to
 /// sites they like. Other pages aren't repeated while they're in <see cref="RecentVisits"/>.</item>
 /// <item>For cookie saturation, a browser executor may follow up to three same-site links (each
-/// rate-limited, never login, cart or checkout pages); how often is a persona habit.</item>
+/// rate-limited, never login, cart or checkout pages); how often is a persona habit. Never on a
+/// news site (<see cref="CrawlList.MayReadOn"/>).</item>
 /// <item>Ad pollution is page views only: ad scripts load as on any visit, and nothing is ever
 /// clicked (guardrail 1).</item>
 /// </list>
@@ -90,6 +99,9 @@ public static class FavoriteSites
 public sealed class SiteVisitNoiseSource : INoiseSource
 {
     internal const int MaxFollowLinks = 3;
+
+    /// <summary>Most of a category's popularity draw that news section pages get together (news sites all rank high).</summary>
+    internal const double MaxNewsShare = 0.12;
 
     // Advertiser-heavy categories, where a landing-page view feeds retargeting segments.
     internal static readonly HashSet<Category> CommercialCategories =
@@ -133,17 +145,25 @@ public sealed class SiteVisitNoiseSource : INoiseSource
 
         var category = Weighted.Pick(random, pool, c => target.Weights.GetValueOrDefault(c));
         var urls = _crawl.For(category);
+        var popularity = _crawl.Popularity;
         Uri? url = null;
         if (FavoritesFor(target.Persona, habits).TryGetValue(category, out var favorites) && random.NextDouble() < habits.FavoriteShare)
         {
             var site = favorites[random.Next(favorites.Count)];
-            var onSite = urls.Where(u => CrawlList.SiteOf(u.Host) == site).ToList();
+            var onSite = urls.Where(u => popularity.SiteOf(u.Host) == site).ToList();
             url = onSite[random.Next(onSite.Count)]; // a favourite may repeat
         }
 
+        // By site popularity, then a page of that site evenly, so a site with many listed pages
+        // isn't drawn more for it.
+        var bySite = urls.GroupBy(u => popularity.SiteOf(u.Host)).Select(g => g.ToList()).ToList();
+        var isNews = bySite.Select(pages => _crawl.IsNewsHost(pages[0].Host)).ToList();
+        var shares = CapNewsShare(popularity.DrawWeights([.. bySite.Select(pages => popularity.SiteOf(pages[0].Host))]), isNews);
+        var indices = Enumerable.Range(0, bySite.Count).ToList();
         for (var i = 0; i < 10 && url is null; i++)
         {
-            var candidate = urls[random.Next(urls.Count)];
+            var pages = bySite[Weighted.Pick(random, indices, s => shares[s])];
+            var candidate = pages[random.Next(pages.Count)];
             if (!_recent.Contains(candidate))
             {
                 url = candidate;
@@ -162,8 +182,21 @@ public sealed class SiteVisitNoiseSource : INoiseSource
                 ? DwellTime.Sample(random, 15, 6, 45, habits.DwellScale)
                 : DwellTime.Sample(random, 25, 10, 90, habits.DwellScale),
             PersonaId: target.Persona?.Id,
-            FollowLinks: _purpose == VisitPurpose.CookieSaturation ? FollowCount(random, habits) : 0);
+            FollowLinks: _purpose == VisitPurpose.CookieSaturation && _crawl.MayReadOn(url.Host) ? FollowCount(random, habits) : 0);
         return new NoiseSession(category.Label(), [action]);
+    }
+
+    /// <summary>Scales news sites down so together they get at most <see cref="MaxNewsShare"/>, and the rest share what's left.</summary>
+    internal static IReadOnlyList<double> CapNewsShare(IReadOnlyList<double> shares, IReadOnlyList<bool> isNews)
+    {
+        var news = shares.Where((_, i) => isNews[i]).Sum();
+        var other = 1 - news;
+        if (news <= MaxNewsShare || other <= 0)
+        {
+            return shares; // within the cap, or only news to draw from
+        }
+
+        return [.. shares.Select((s, i) => isNews[i] ? s * MaxNewsShare / news : s * (1 - MaxNewsShare) / other)];
     }
 
     /// <summary>The persona's favourite sites per interest category, picked once from its id.</summary>

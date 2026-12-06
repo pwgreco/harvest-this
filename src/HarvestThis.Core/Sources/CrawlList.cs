@@ -7,21 +7,59 @@ using HarvestThis.Core.Targeting;
 namespace HarvestThis.Core.Sources;
 
 /// <summary>
-/// Curated pages per category for visits (cookie saturation, ad pollution), ported from fauxx's
-/// <c>crawl_urls.json</c> (<c>Data/crawl_urls.txt</c>). Re-filtered through
-/// <see cref="SafetyFilter"/> on load. Its hosts are also the allow-list for search result clicks:
-/// a visited site is itself a profile entry, so only reviewed sites are ever opened.
+/// The sites decoys may open, since a visited site is itself a profile entry:
+/// <list type="bullet">
+/// <item><b>Curated pages</b> per category for visits (cookie saturation, ad pollution), ported
+/// from fauxx's <c>crawl_urls.json</c> (<c>Data/crawl_urls.txt</c>), plus non-political section
+/// pages of mainstream news sites (<c>Data/news_pages.txt</c>).</item>
+/// <item><b>News sites</b> (<c>Data/news_hosts.txt</c>) are read-only: a decoy opens the listed
+/// page or a search result there and never follows a link from it, since any link on a news
+/// site can lead to politics (<see cref="MayReadOn"/>). So are curated sites the top-sites review
+/// flagged as news-like or close to money, debt or health (<c>Data/read_only_hosts.txt</c>).</item>
+/// <item><b>Search result clicks</b> may go to a curated site or to one of the web's top sites
+/// (<c>Data/popular_sites.txt</c>, Majestic Million, filtered and reviewed;
+/// <see cref="MayOpenResult"/>), matched exactly (the domain or www.), so a tenant of a
+/// multi-tenant host (<c>someone.blogspot.com</c>) never counts. Only curated sites that aren't
+/// read-only are read on.</item>
+/// </list>
+/// Everything is re-filtered through <see cref="SafetyFilter"/> on load, and the filter checks
+/// every page again when it's opened.
 /// </summary>
 public sealed class CrawlList
 {
     private readonly Dictionary<Category, List<Uri>> _byCategory = [];
     private readonly HashSet<string> _hosts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _newsHosts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _readOnlyHosts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lazy<HashSet<string>> _popular;
 
-    /// <param name="lines">"CATEGORY url" lines. Null: the embedded list.</param>
-    public CrawlList(SafetyFilter safety, IEnumerable<string>? lines = null)
+    /// <param name="lines">"CATEGORY url" lines. Null: the embedded crawl list and news pages.</param>
+    /// <param name="popularSites">Top-site domains for result clicks. Null: the embedded list.</param>
+    /// <param name="newsHosts">Read-only news domains. Null: the embedded list.</param>
+    /// <param name="popularity">Site ranks for weighting visits. Null: the embedded ranks.</param>
+    /// <param name="readOnlyHosts">Curated domains that are opened but never read on. Null: the embedded list.</param>
+    public CrawlList(
+        SafetyFilter safety,
+        IEnumerable<string>? lines = null,
+        IEnumerable<string>? popularSites = null,
+        IEnumerable<string>? newsHosts = null,
+        SitePopularity? popularity = null,
+        IEnumerable<string>? readOnlyHosts = null)
     {
         ArgumentNullException.ThrowIfNull(safety);
-        foreach (var line in lines ?? EmbeddedData.ReadLines("crawl_urls.txt"))
+        Popularity = popularity ?? new SitePopularity();
+        foreach (var host in newsHosts ?? EmbeddedData.ReadLines("news_hosts.txt"))
+        {
+            _newsHosts.Add(SiteOf(host));
+        }
+
+        foreach (var host in readOnlyHosts ?? EmbeddedData.ReadLines("read_only_hosts.txt"))
+        {
+            _readOnlyHosts.Add(SiteOf(host));
+        }
+
+        _popular = new Lazy<HashSet<string>>(() => LoadPopular(safety, popularSites ?? EmbeddedData.ReadLines("popular_sites.txt")));
+        foreach (var line in lines ?? EmbeddedData.ReadLines("crawl_urls.txt").Concat(EmbeddedData.ReadLines("news_pages.txt")))
         {
             var parts = line.Split(' ', 2, StringSplitOptions.TrimEntries);
             if (parts.Length != 2
@@ -43,21 +81,54 @@ public sealed class CrawlList
         }
     }
 
+    /// <summary>Real-web popularity of the listed sites, for weighting visits.</summary>
+    public SitePopularity Popularity { get; }
+
     public IReadOnlyList<Uri> For(Category category) => _byCategory.TryGetValue(category, out var list) ? list : [];
 
     /// <summary>Whether <paramref name="host"/> belongs to a site on the list (www. and subdomains count).</summary>
-    public bool IsCuratedHost(string host)
+    public bool IsCuratedHost(string host) => OnList(host, _hosts);
+
+    /// <summary>Whether <paramref name="host"/> is a read-only news site.</summary>
+    public bool IsNewsHost(string host) => OnList(host, _newsHosts);
+
+    /// <summary>Whether a search result on <paramref name="host"/> may be opened: a curated site, or a top site exactly.</summary>
+    public bool MayOpenResult(string host) => IsCuratedHost(host) || _popular.Value.Contains(SiteOf(host));
+
+    /// <summary>Whether a decoy may follow links from a page on <paramref name="host"/>: curated sites that aren't read-only.</summary>
+    public bool MayReadOn(string host) => IsCuratedHost(host) && !IsNewsHost(host) && !OnList(host, _readOnlyHosts);
+
+    /// <summary>Loads and filters the top-sites list now, so the first result click doesn't (call off the UI thread).</summary>
+    public void Preload() => _ = _popular.Value;
+
+    private static bool OnList(string host, HashSet<string> sites)
     {
-        var site = SiteOf(host);
-        for (var d = site; d.Length > 0; d = d.IndexOf('.', StringComparison.Ordinal) is var i and >= 0 ? d[(i + 1)..] : string.Empty)
+        for (var d = SiteOf(host); d.Contains('.', StringComparison.Ordinal); d = d[(d.IndexOf('.', StringComparison.Ordinal) + 1)..])
         {
-            if (_hosts.Contains(d) && d.Contains('.', StringComparison.Ordinal))
+            if (sites.Contains(d))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static HashSet<string> LoadPopular(SafetyFilter safety, IEnumerable<string> domains)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var domain in domains)
+        {
+            var site = SiteOf(domain);
+            if (site.Contains('.', StringComparison.Ordinal)
+                && Uri.TryCreate("https://" + site + "/", UriKind.Absolute, out var url)
+                && safety.IsAllowed(new NoiseAction(NoiseKind.Visit, url, "click")))
+            {
+                set.Add(site);
+            }
+        }
+
+        return set;
     }
 
     internal static string SiteOf(string host)

@@ -56,7 +56,7 @@ public class SafetyFilterTests
     [InlineData("www.vegascasino.net")]
     [InlineData("www.ssa.gov")]
     [InlineData("www.ancestry.com")]
-    [InlineData("www.washingtonpost.com")]
+    [InlineData("www.foxnews.com")]
     [InlineData("router")]
     [InlineData("nas.local")]
     [InlineData("x.internal")]

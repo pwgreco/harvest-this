@@ -13,8 +13,9 @@ rotating synthetic personas. It's a Windows take on the design of
 
 ## What it won't do
 
-It never clicks ads, never logs in or submits forms, only opens search results and links
-on curated sites (never login, account, cart or checkout pages), never touches your real browser
+It never clicks ads, never logs in or submits forms, only opens search results on curated or
+reviewed popular sites and follows links only on curated ones (never login, account, cart or
+checkout pages, and never from news sites), never touches your real browser
 profile, and sends no telemetry of its own. (Decoy browsing uses Microsoft's WebView2/Edge
 runtime, which may contact Microsoft services, such as updates and SmartScreen checks of
 the decoy URLs, under your Windows settings.) It rate-limits itself so no site gets hammered.

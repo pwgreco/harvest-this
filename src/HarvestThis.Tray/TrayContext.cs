@@ -62,6 +62,7 @@ internal sealed class TrayContext : ApplicationContext
         var safety = new SafetyFilter();
         var rateLimiter = new RateLimiter(time);
         var crawl = new CrawlList(safety);
+        _ = Task.Run(crawl.Preload); // filter the top-sites list off the UI thread, before the first result click
         var dependencies = new PageDependencies(); // memory only: hosts decoy pages loaded, for DNS noise
 
         // Decoys run in hidden WebView2 profiles when the runtime is installed, else over plain HTTP.

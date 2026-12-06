@@ -249,8 +249,8 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     /// <summary>
     /// After the page itself: open one organic result (<see cref="NoiseAction.ClickResult"/>), then up
     /// to <see cref="NoiseAction.FollowLinks"/> same-site links, the way a reader clicks on. Each
-    /// pick comes from <see cref="LinkPicker"/> (no ads, no login/cart/checkout pages, curated sites
-    /// only for result clicks) and each page load passes the rate limiter first. Any failure, a
+    /// pick comes from <see cref="LinkPicker"/> (no ads, no login/cart/checkout pages, allow-listed
+    /// sites only for result clicks, no reading on from news or uncurated sites) and each page load passes the rate limiter first. Any failure, a
     /// throttled host or a redirect off the site ends the chain. Returns the pages that loaded.
     /// </summary>
     private async Task<List<Uri>> FollowLinksAsync(CoreWebView2 web, NoiseAction action, Uri current, CancellationToken cancellationToken)
@@ -262,8 +262,8 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
         {
             var links = LinkPicker.ParseLinks(await RunScriptAsync(web, LinkPicker.CollectLinksScript));
             var choice = action.ClickResult && step == 0
-                ? LinkPicker.PickResult(links, _crawl.IsCuratedHost, _safety, _random)
-                : LinkPicker.PickSameSite(links, current, visited, _safety, _random);
+                ? LinkPicker.PickResult(links, _crawl.MayOpenResult, _safety, _random)
+                : LinkPicker.PickSameSite(links, current, visited, _crawl.MayReadOn, _safety, _random);
             if (choice is null)
             {
                 break;

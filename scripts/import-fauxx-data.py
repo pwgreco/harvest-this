@@ -99,7 +99,8 @@ blocklist = json.loads((fauxx / "blocklist.json").read_text(encoding="utf-8"))
 (data / "blocked_host_patterns.txt").write_text(
     header + "# .NET regular expressions on the host (private and reserved address ranges). From fauxx's blocklist.json patterns.\n"
     + "\n".join(blocklist.get("patterns", [])) + "\n", encoding="utf-8")
-blocked_domains = {d.lower() for d in blocklist["domains"]} | {d.lower() for d in lines("sensitive_hosts.txt")}
+blocked_domains = ({d.lower() for d in blocklist["domains"]} | {d.lower() for d in lines("sensitive_hosts.txt")}
+                   | {d.lower() for d in lines("news_hosts.txt")})  # news pages come from news_pages.txt, read-only
 host_patterns = [re.compile(p) for p in blocklist.get("patterns", []) + lines("sensitive_host_patterns.txt")]
 
 # 2c. Crawl list: pages for visits, cookie saturation and ad pollution, by category.

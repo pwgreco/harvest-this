@@ -4,16 +4,6 @@
 
 The repo owner decides these. Agents: raise them, don't settle them silently.
 
-- **Which sites may decoys open? (raised in M6)** Result clicks and followed links only go to
-  sites on the curated crawl list (about 1,780 pages on about 1,440 sites). That's safe, but
-  trackers only ever see clicks to that fixed set, never to Wikipedia, Reddit, YouTube or
-  forums. To keep politics out, general news sites (NYT, Washington Post, Guardian, NPR,
-  Reuters, AP, BBC, WSJ and others) were also removed, since any followed link on them can be
-  political. The options are:
-  1. Keep it curated-only (today's behaviour).
-  2. Widen the allow-list with a safety-filtered Tranco top-sites list. This also enables
-     popularity weighting, as fauxx does.
-  3. Allow news sites back, opening the listed page only and following no links.
 - **How far should DNS noise go? (raised in M7)** Decoy lookups use the system resolver and
   never connect afterwards. An ISP that sees both DNS and traffic flows could notice names that
   are resolved but never followed by a TLS connection. And if the user's Edge uses Secure DNS
@@ -24,14 +14,6 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   3. Detect Secure DNS and send the noise to the same DoH resolver, or skip DNS noise when it's on.
   Today it's on by default for new installs.
 
-- **Code signing? (raised in M9)** Releases are unsigned, so SmartScreen warns on first run.
-  The repo stays private for now (see Decisions), which rules out option 1 until it's public.
-  The options are:
-  1. SignPath Foundation: free for open-source projects, signs in CI. It needs a public repo
-     with an OSI license (AGPL qualifies) and an application to SignPath.
-  2. Azure Trusted Signing: about $10 a month, signs in CI. It needs identity validation of
-     the owner, as a person or a business.
-  3. Stay unsigned and rely on the checksum and build-provenance attestation.
 - **Publish to winget? (raised in M9)** `scripts/winget-manifest.sh vX.Y.Z` writes the
   manifests for a release (portable zip, WebView2 runtime as a dependency). Submitting them
   to microsoft/winget-pkgs needs a public repo and a published release, and the
@@ -70,6 +52,25 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   Later: winget once stable. MSIX only after code signing is set up (SignPath OSS).
 - **Repo visibility:** keep the repo private for now. SignPath Foundation signing and the
   winget submission both need it public, so they wait.
+- **Code signing:** stay unsigned, relying on the SHA-256 checksum and the build-provenance
+  attestation; SmartScreen warns on first run. SignPath Foundation (free, needs a public repo)
+  or Azure Trusted Signing can be revisited later.
+- **Which sites decoys may open (M6 question):** options 2 and 3, built after M9a.
+  - Search result clicks may also go to the web's top sites: the Majestic Million's top
+    11,515, minus adult, gambling, government, health, money-risk, political, religious,
+    military, dating, news and social or media-hosting sites by automated filters and a full
+    review, leaving about 7,600 (`Data/popular_sites.txt`), matched exactly (no tenants such as
+    `someone.blogspot.com`). Majestic rather than Tranco: Tranco folds in Cloudflare
+    Radar data under CC BY-NC 4.0, which doesn't fit bundling a large derived list in an AGPL
+    app; Majestic is CC BY 3.0 and one of Tranco's own sources.
+  - Mainstream news sites are back, read-only: decoys open a non-political section page
+    (travel, food, tech, sport, arts) or a search result there, and never follow a link.
+    Partisan outlets stay blocked.
+  - Crawl-list visits are weighted by real-web popularity, as fauxx does.
+  - Only curated sites are read on (same-site links), and not curated sites the review
+    flagged as news-like or close to money, debt or health (`Data/read_only_hosts.txt`). Top
+    sites only get the landing page. News is capped at 12% of a category's visits and is
+    never a persona favourite.
 - **Gender in the self-report:** offer it as an optional field (male or female, as in fauxx),
   and use all 15 of fauxx's distance rules that name it. It only steers decoys away from the
   user; personas never get a gender, and it's stored encrypted like the rest of the
@@ -103,12 +104,23 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M8b: Effect measurement (compare imported ad profiles over time)
 - [x] M8c: App signals (module 6)
 - [x] M9a: Power and metered-network awareness; winget manifest generator
-- [ ] M9b: Code signing and winget submission (waiting on the open questions above)
+- [ ] M9b: winget submission (waiting for a public repo; releases stay unsigned by decision)
+- [x] M10: Wider sites: reviewed top-sites allow-list for result clicks, read-only news
+  sections, popularity-weighted visits
 
 ## Later (not yet scheduled)
 
+- From the M10 realism review, not done:
+  - News section fronts are never read on, which is itself a pattern. Following one link
+    inside the same non-political section (`/sport/…`) would fix it, but it changes the
+    owner's "open the page, follow nothing" decision: owner call.
+  - Landing-only visits to top sites never click on. Allowing 20–30% one-link follows would
+    need the same owner call for uncurated sites.
+  - Big sites with a single listed page repeat that exact URL; add pages per big site.
+  - `.edu` and `.gov` sites rank high in Pets and Agriculture (Cornell above AKC); down-weight
+    institutional sites that aren't topic leaders.
+
 - Second result click in some search sessions (back to the results, open another), as fauxx allows.
-- Popularity weighting of crawl-list sites (needs the Tranco list; see the open question above).
 - Zero follow-up links at Max intensity, so Max spends its budget on breadth.
 - Persona generation that knows the user's profile: soft-weight templates away from the
   user's close and confirmed categories, and avoid personas with the user's own profession

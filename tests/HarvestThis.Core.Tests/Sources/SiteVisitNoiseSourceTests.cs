@@ -9,6 +9,7 @@ public class SiteVisitNoiseSourceTests
 {
     private static readonly SafetyFilter Safety = new();
     private static readonly CrawlList Crawl = new(Safety);
+    private static readonly string[] PopularityHosts = ["big.com", "mid.com", "tiny1.com", "tiny2.com", "tiny3.com", "tiny4.com"];
 
     private static Persona MakePersona(string id, params Category[] interests) =>
         new(id, "t", "AGE_25_34", "ENGINEER", "US_WEST", interests, DateTimeOffset.UnixEpoch, DateTimeOffset.MaxValue);
@@ -59,7 +60,7 @@ public class SiteVisitNoiseSourceTests
     [Fact]
     public void Cookie_saturation_sometimes_follows_up_to_three_links()
     {
-        var follows = Run(VisitPurpose.CookieSaturation, 2000).Select(a => a.FollowLinks).ToList();
+        var follows = Run(VisitPurpose.CookieSaturation, 2000).Where(a => Crawl.MayReadOn(a.Target.Host)).Select(a => a.FollowLinks).ToList();
         Assert.All(follows, f => Assert.InRange(f, 0, SiteVisitNoiseSource.MaxFollowLinks));
         Assert.InRange(follows.Count(f => f == 0) / (double)follows.Count, 0.35, 0.45);
         Assert.Contains(3, follows);
@@ -141,6 +142,67 @@ public class SiteVisitNoiseSourceTests
             Assert.Contains(a.Target, cooking);
             Assert.Equal("p1", a.PersonaId);
         });
+    }
+
+    [Fact]
+    public void News_pages_are_opened_but_never_read_on()
+    {
+        var crawl = new CrawlList(Safety, ["COOKING https://www.nytimes.com/section/food", "COOKING https://www.seriouseats.com/bread"], newsHosts: ["nytimes.com"]);
+        var source = new SiteVisitNoiseSource(new FixedTargeting(), crawl, VisitPurpose.CookieSaturation);
+        var random = new Random(4);
+        var actions = Enumerable.Range(0, 300).SelectMany(_ => source.GenerateSession(random).Actions).ToList();
+        Assert.Contains(actions, a => a.Target.Host == "www.nytimes.com");
+        Assert.All(actions.Where(a => a.Target.Host == "www.nytimes.com"), a => Assert.Equal(0, a.FollowLinks));
+        Assert.Contains(actions, a => a.Target.Host == "www.seriouseats.com" && a.FollowLinks > 0);
+    }
+
+    [Fact]
+    public void Popular_sites_are_visited_more_than_obscure_ones_but_none_takes_over()
+    {
+        var lines = PopularityHosts.SelectMany(h => Enumerable.Range(0, h == "tiny1.com" ? 6 : 1).Select(i => $"COOKING https://{h}/page{i}"));
+        var crawl = new CrawlList(Safety, lines, popularity: new SitePopularity(["big.com 50", "mid.com 20000"]));
+        var source = new SiteVisitNoiseSource(new FixedTargeting(), crawl, VisitPurpose.CookieSaturation, new RecentVisits(capacity: 1));
+        var random = new Random(9);
+        var counts = Enumerable.Range(0, 4000)
+            .SelectMany(_ => source.GenerateSession(random).Actions)
+            .GroupBy(a => a.Target.Host)
+            .ToDictionary(g => g.Key, g => g.Count() / 4000.0);
+        Assert.InRange(counts["big.com"], 0.25, 0.35); // capped at 30%
+        Assert.True(counts["mid.com"] > counts["tiny2.com"] * 2);
+        Assert.True(counts["tiny1.com"] < counts["tiny2.com"] * 2); // six listed pages don't make a site six times as likely
+    }
+
+    [Fact]
+    public void News_share_of_a_draw_is_capped_and_the_rest_keep_their_proportions()
+    {
+        var shares = SiteVisitNoiseSource.CapNewsShare([0.3, 0.3, 0.2, 0.2], [true, true, false, false]);
+        Assert.Equal(1.0, shares.Sum(), 9);
+        Assert.Equal(SiteVisitNoiseSource.MaxNewsShare, shares[0] + shares[1], 9);
+        Assert.Equal(shares[2], shares[3], 9);
+        Assert.Equal([0.05, 0.95], SiteVisitNoiseSource.CapNewsShare([0.05, 0.95], [true, false])); // within the cap
+        Assert.Equal([1.0], SiteVisitNoiseSource.CapNewsShare([1.0], [true])); // only news: nothing to move it to
+    }
+
+    [Fact]
+    public void News_is_a_small_share_of_each_category_and_never_a_favourite()
+    {
+        var random = new Random(5);
+        foreach (var category in (Category[])[Category.Sports, Category.Food, Category.Travel])
+        {
+            var weights = Categories.All.ToDictionary(c => c, c => c == category ? 1.0 : 0.0);
+            var source = new SiteVisitNoiseSource(new FixedTargeting(null, weights), Crawl, VisitPurpose.CookieSaturation);
+            var actions = Enumerable.Range(0, 2000).SelectMany(_ => source.GenerateSession(random).Actions).ToList();
+            var news = actions.Count(a => Crawl.IsNewsHost(a.Target.Host)) / (double)actions.Count;
+            Assert.InRange(news, 0.02, 0.18);
+        }
+
+        for (var i = 0; i < 200; i++)
+        {
+            var persona = MakePersona("p" + i, Category.Sports, Category.Food, Category.Travel, Category.Entertainment);
+            var favorites = FavoriteSites.Compute(persona, Crawl, PersonaHabits.For(persona)).Values.SelectMany(s => s).ToList();
+            Assert.DoesNotContain(favorites, s => Crawl.IsNewsHost(s));
+            Assert.Equal(favorites.Count, favorites.Distinct().Count());
+        }
     }
 
     [Fact]

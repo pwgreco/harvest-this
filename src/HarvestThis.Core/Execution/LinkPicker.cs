@@ -22,10 +22,12 @@ public sealed record LinkChoice(PageLink Link, Uri Destination);
 /// unit-tested here and the WebView2 executor only does what this returns.
 /// <list type="bullet">
 /// <item><b>Result clicks</b> (<see cref="PickResult"/>): organic results only. Search-engine,
-/// ad and app-store hosts are never candidates (guardrail 1). The site must be on the curated
-/// crawl list (an allow-list), and it must pass the <see cref="SafetyFilter"/>. The pick leans
+/// ad and app-store hosts are never candidates (guardrail 1). The site must be on the allow-list
+/// (<see cref="Sources.CrawlList.MayOpenResult"/>: curated or a reviewed top site), and it must
+/// pass the <see cref="SafetyFilter"/>. The pick leans
 /// to the top results, like real click-through.</item>
-/// <item><b>Same-site links</b> (<see cref="PickSameSite"/>): the same site only, http(s), not
+/// <item><b>Same-site links</b> (<see cref="PickSameSite"/>): only from a site that may be read on
+/// (<see cref="Sources.CrawlList.MayReadOn"/>: curated, never news), the same site only, http(s), not
 /// yet visited. Never login, account, cart, checkout or other transactional pages (guardrail 3),
 /// never a link whose text puts something in a cart, never a file download, and never anything
 /// the filter blocks.</item>
@@ -214,19 +216,19 @@ public static class LinkPicker
     }
 
     /// <summary>
-    /// An organic result on a curated site, or null. Engines wrap results in their own redirect
+    /// An organic result on an allow-listed site (<paramref name="mayOpen"/>), or null. Engines wrap results in their own redirect
     /// links (Bing <c>/ck/a</c>, Yahoo <c>/RU=</c>, Google <c>/url</c>); those are judged by the
     /// result they wrap, and only those exact forms are unwrapped, so ad redirects
     /// (<c>/aclk</c>, <c>cbclk</c>, ad-network hosts) never are. Links the page marks as ads are
     /// never candidates.
     /// <para>The click position follows the results' own order, the way real click-through falls
     /// off with rank: a rank is chosen among all organic results, and if that result isn't on a
-    /// curated site the next two are considered, else there's no click.</para>
+    /// allow-listed site the next two are considered, else there's no click.</para>
     /// </summary>
-    public static LinkChoice? PickResult(IReadOnlyList<PageLink> links, Func<string, bool> isCuratedHost, SafetyFilter safety, Random random)
+    public static LinkChoice? PickResult(IReadOnlyList<PageLink> links, Func<string, bool> mayOpen, SafetyFilter safety, Random random)
     {
         ArgumentNullException.ThrowIfNull(links);
-        ArgumentNullException.ThrowIfNull(isCuratedHost);
+        ArgumentNullException.ThrowIfNull(mayOpen);
         ArgumentNullException.ThrowIfNull(safety);
         ArgumentNullException.ThrowIfNull(random);
         var seenSites = new HashSet<string>(StringComparer.Ordinal);
@@ -247,7 +249,7 @@ public static class LinkPicker
                 continue;
             }
 
-            organic.Add((new LinkChoice(link, uri), isCuratedHost(host)));
+            organic.Add((new LinkChoice(link, uri), mayOpen(host)));
         }
 
         if (organic.Count == 0)
@@ -277,13 +279,19 @@ public static class LinkPicker
     /// in the page's main content are three times as likely as navigation links, as a reader
     /// clicks on from what they were reading.
     /// </summary>
-    public static LinkChoice? PickSameSite(IReadOnlyList<PageLink> links, Uri current, IReadOnlySet<string> visited, SafetyFilter safety, Random random)
+    public static LinkChoice? PickSameSite(IReadOnlyList<PageLink> links, Uri current, IReadOnlySet<string> visited, Func<string, bool> mayReadOn, SafetyFilter safety, Random random)
     {
         ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(visited);
+        ArgumentNullException.ThrowIfNull(mayReadOn);
         ArgumentNullException.ThrowIfNull(safety);
         ArgumentNullException.ThrowIfNull(random);
+        if (!mayReadOn(current.Host))
+        {
+            return null; // a news or uncurated site: open the page, follow nothing
+        }
+
         var site = SiteOf(current.Host);
         var here = Normalize(current);
         var seen = new HashSet<string>(StringComparer.Ordinal);

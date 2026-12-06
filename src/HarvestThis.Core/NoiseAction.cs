@@ -14,7 +14,7 @@ public enum NoiseKind
 /// <param name="Dwell">How long a browser executor stays on the page after it loads, as a person reading would.</param>
 /// <param name="PersonaId">Whose isolated browser profile to use (null: the default decoy profile).</param>
 /// <param name="FollowLinks">A browser executor may follow up to this many same-site links after the page loads (cookie saturation). Never login, account, cart or checkout pages.</param>
-/// <param name="ClickResult">On a results page, a browser executor may open one organic result on a curated site. Never an ad.</param>
+/// <param name="ClickResult">On a results page, a browser executor may open one organic result on an allow-listed site (curated or a reviewed top site). Never an ad.</param>
 public sealed record NoiseAction(
     NoiseKind Kind,
     Uri Target,

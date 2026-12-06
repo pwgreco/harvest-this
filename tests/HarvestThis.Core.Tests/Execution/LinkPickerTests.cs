@@ -130,8 +130,20 @@ public class LinkPickerTests
         var visited = new HashSet<string> { LinkPicker.Normalize(new Uri("https://www.rei.com/learn/visited")) };
         for (var seed = 0; seed < 100; seed++)
         {
-            var pick = LinkPicker.PickSameSite(links, current, visited, Safety, new Random(seed));
+            var pick = LinkPicker.PickSameSite(links, current, visited, _ => true, Safety, new Random(seed));
             Assert.Equal(6, pick!.Link.Index);
+        }
+    }
+
+    [Fact]
+    public void Same_site_pick_follows_nothing_from_a_site_that_may_not_be_read_on()
+    {
+        var links = new[] { L(0, "https://www.nytimes.com/section/food/recipes"), L(1, "https://www.nytimes.com/2026/12/06/dining/bread.html") };
+        var current = new Uri("https://www.nytimes.com/section/food");
+        for (var seed = 0; seed < 20; seed++)
+        {
+            Assert.Null(LinkPicker.PickSameSite(links, current, new HashSet<string>(), _ => false, Safety, new Random(seed)));
+            Assert.NotNull(LinkPicker.PickSameSite(links, current, new HashSet<string>(), _ => true, Safety, new Random(seed)));
         }
     }
 
@@ -191,7 +203,7 @@ public class LinkPickerTests
     {
         var ads = new[] { new PageLink(0, "https://www.rei.com/a", "Tents", Ad: true), new PageLink(1, "https://www.rei.com/b", "Packs", Ad: true) };
         Assert.Null(LinkPicker.PickResult(ads, IsCurated, Safety, new Random(0)));
-        Assert.Null(LinkPicker.PickSameSite(ads, new Uri("https://www.rei.com/learn"), new HashSet<string>(), Safety, new Random(0)));
+        Assert.Null(LinkPicker.PickSameSite(ads, new Uri("https://www.rei.com/learn"), new HashSet<string>(), _ => true, Safety, new Random(0)));
     }
 
     [Fact]

@@ -1,0 +1,34 @@
+# Curated crawl-list sites that are read-only: a decoy opens the listed page or a search result
+# there, but follows no links from it. These were flagged in the top-sites review as news-like,
+# politics-adjacent, or close to money, debt or health, where a followed link could plant a
+# sensitive signal (guardrail 5). Not from fauxx.
+acsm.org
+bankrate.com
+barrons.com
+bleepingcomputer.com
+bodybuilding.com
+businessinsider.com
+carbonbrief.org
+climatecentral.org
+darkreading.com
+edf.org
+ewg.org
+fanniemae.com
+fitbit.com
+fool.com
+forbes.com
+fortune.com
+freddiemac.com
+grist.org
+humanesociety.org
+ipcc.ch
+krebsonsecurity.com
+marketwatch.com
+merckvetmanual.com
+nerdwallet.com
+pbs.org
+rollingstone.com
+schneier.com
+sofi.com
+thebalancemoney.com
+un.org

@@ -1,5 +1,5 @@
 # Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
-# CATEGORY url. 1778 of 2573 entries kept (excluded categories and blocked or sensitive URLs dropped).
+# CATEGORY url. 1769 of 2573 entries kept (excluded categories and blocked or sensitive URLs dropped).
 AUTOMOTIVE https://www.cars.com/research/
 AUTOMOTIVE https://www.cars.com/news/
 AUTOMOTIVE https://www.edmunds.com/car-reviews/
@@ -104,7 +104,6 @@ RETIREMENT https://www.bankrate.com/retirement/401k/
 RETIREMENT https://money.usnews.com/money/retirement
 RETIREMENT https://www.forbes.com/retirement/
 RETIREMENT https://www.marketwatch.com/retirement
-RETIREMENT https://www.cnbc.com/retirement/
 RETIREMENT https://www.retirementliving.com/
 RETIREMENT https://www.newretirement.com/retirement/
 RETIREMENT https://smartasset.com/retirement/
@@ -617,11 +616,8 @@ FINANCE https://www.bankrate.com/
 FINANCE https://www.thebalancemoney.com/
 FINANCE https://www.kiplinger.com/
 FINANCE https://www.fool.com/
-FINANCE https://www.bloomberg.com/markets
-FINANCE https://www.cnbc.com/finance/
 FINANCE https://www.marketwatch.com/
 FINANCE https://finance.yahoo.com/
-FINANCE https://www.ft.com/markets
 FINANCE https://www.barrons.com/
 FINANCE https://www.forbes.com/money/
 FINANCE https://money.usnews.com/
@@ -940,7 +936,6 @@ BEAUTY https://www.harpersbazaar.com/beauty/
 BEAUTY https://www.marieclaire.com/beauty/
 BEAUTY https://www.instyle.com/beauty
 BEAUTY https://www.refinery29.com/en-us/beauty
-BEAUTY https://www.teenvogue.com/beauty
 BEAUTY https://www.whowhatwear.com/beauty
 BEAUTY https://www.shape.com/lifestyle/beauty-style
 BEAUTY https://www.sephora.com/beauty/best-sellers
@@ -1198,7 +1193,6 @@ FOOD https://chicago.eater.com/
 FOOD https://sf.eater.com/
 FOOD https://www.wine-searcher.com/
 FOOD https://www.winemag.com/
-FOOD https://www.winespectator.com/
 FOOD https://www.decanter.com/
 FOOD https://vinepair.com/
 FOOD https://www.beeradvocate.com/
@@ -1304,10 +1298,7 @@ BUSINESS https://hbr.org/topic/leadership
 BUSINESS https://hbr.org/topic/strategy
 BUSINESS https://hbr.org/topic/marketing
 BUSINESS https://www.businessinsider.com/
-BUSINESS https://www.cnbc.com/small-business/
-BUSINESS https://www.bloomberg.com/businessweek
 BUSINESS https://fortune.com/
-BUSINESS https://www.ft.com/
 BUSINESS https://www.sba.gov/
 BUSINESS https://www.sba.gov/business-guide/
 BUSINESS https://www.sba.gov/funding-programs/

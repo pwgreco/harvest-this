@@ -1,0 +1,21 @@
+# Mainstream news sites, read-only: a decoy may open a listed section page (news_pages.txt) or a
+# search result there, but never follows a link from it, since any link on a news site can lead
+# to politics (guardrail 5). Partisan outlets are in sensitive_hosts.txt instead. Not from fauxx.
+nytimes.com
+washingtonpost.com
+theguardian.com
+npr.org
+reuters.com
+apnews.com
+latimes.com
+bbc.com
+bbc.co.uk
+wsj.com
+usatoday.com
+cnbc.com
+bloomberg.com
+ft.com
+cbsnews.com
+nbcnews.com
+buzzfeed.com
+theconversation.com
