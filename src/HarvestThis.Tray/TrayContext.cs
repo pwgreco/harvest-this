@@ -44,6 +44,8 @@ internal sealed class TrayContext : ApplicationContext
     private bool _canSave;
     private SettingsForm? _settingsForm;
     private ActivityForm? _activityForm;
+    private ProfileForm? _profileForm;
+    private readonly TargetingInputs _targetingInputs = new();
     private int _refreshQueued;
 
     public TrayContext()
@@ -99,7 +101,10 @@ internal sealed class TrayContext : ApplicationContext
         _personas = new PersonaRotation(new PersonaGenerator(), time, new Random(), SafeState(s => s.LoadPersonas() is [var newest, ..] ? newest : null));
         SafeState(s => s.SavePersona(_personas.Current));
         _personas.Rotated += _ => SafeState(s => s.SavePersona(_personas.Current)); // save Current: events can arrive out of order
-        var targeting = new TargetingEngine(_personas, time);
+        // Layers 1 and 2: what the user told us and the ad profiles they imported (encrypted in state.db).
+        _targetingInputs.SelfReport = SafeState(s => s.LoadSelfReport());
+        _targetingInputs.Snapshots = SafeState(s => s.LoadAdSnapshots()) ?? [];
+        var targeting = new TargetingEngine(_personas, time, inputs: _targetingInputs);
         var recent = new RecentVisits(); // shared, so browse and ads don't open the same page minutes apart
         if (edgeVersion is not null)
         {
@@ -182,6 +187,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Recent activity…", null, (_, _) => ShowActivity()) { Font = _boldFont });
         menu.Items.Add(_pauseItem);
         menu.Items.Add(_intensityMenu);
+        menu.Items.Add("Your profile…", null, (_, _) => ShowProfile());
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
@@ -286,6 +292,31 @@ internal sealed class TrayContext : ApplicationContext
     private void SetIntensity(Intensity level) => Update(_settings with { Intensity = level });
 
     private void TogglePause() => Update(_settings with { Paused = !_engine.IsPaused });
+
+    private void ShowProfile()
+    {
+        if (_profileForm is not null)
+        {
+            _profileForm.Activate();
+            return;
+        }
+
+        using var form = _profileForm = new ProfileForm(
+            _targetingInputs,
+            report => SafeState(s => s.SaveSelfReport(report)),
+            snapshot => SafeState(s => s.AddAdSnapshot(snapshot)),
+            () => SafeState(s => s.DeleteAdSnapshots()),
+            TimeProvider.System,
+            canStore: _state is not null);
+        try
+        {
+            form.ShowDialog();
+        }
+        finally
+        {
+            _profileForm = null;
+        }
+    }
 
     private void ShowSettings()
     {

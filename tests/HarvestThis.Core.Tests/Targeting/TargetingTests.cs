@@ -131,9 +131,11 @@ public class TargetingTests
 
         var persona = snapshot.Persona!;
         var popularity = CategoryPopularity.Weights;
+        var floor = snapshot.Weights.Values.Min();
         foreach (var interest in persona.Interests)
         {
-            foreach (var other in Categories.All.Where(c => !persona.Interests.Contains(c)))
+            // Categories lifted to the floor no longer keep the plain ratio.
+            foreach (var other in Categories.All.Where(c => !persona.Interests.Contains(c) && snapshot.Weights[c] > floor * 1.0001))
             {
                 var ratio = snapshot.Weights[interest] / snapshot.Weights[other];
                 var expected = popularity[interest] / popularity[other] * PersonaRotation.AlignedWeight / PersonaRotation.MisalignedWeight;

@@ -211,6 +211,82 @@ public sealed class StateStoreTests : IDisposable
         var restored = new PersonaRotation(new PersonaGenerator(), time, new Random(2), reopened.LoadPersonas()[0]);
         Assert.Equal(firstId, restored.Current.Id);
     }
+
+    [Fact]
+    public void Self_report_and_ad_imports_round_trip_encrypted()
+    {
+        var at = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        using (var store = StateStore.Open(DbPath, new FakeProtector()).Store!)
+        {
+            Assert.Null(store.LoadSelfReport());
+            store.SaveSelfReport(new SelfReport("AGE_35_44", "TEACHER", "UK", [Category.Pets, Category.Music]));
+            store.AddAdSnapshot(new AdProfileSnapshot(at.AddDays(1), "Meta", ["Fashion"], [Category.Fashion]));
+            store.AddAdSnapshot(new AdProfileSnapshot(at, "Google", ["Video Games", "Astrology"], [Category.Gaming]));
+        }
+
+        var raw = File.ReadAllText(DbPath, System.Text.Encoding.Latin1);
+        Assert.DoesNotContain("TEACHER", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("Astrology", raw, StringComparison.Ordinal);
+
+        var reopened = StateStore.Open(DbPath, new FakeProtector());
+        Assert.Equal(StateOpenStatus.Ok, reopened.Status);
+        using (var store = reopened.Store!)
+        {
+            var report = store.LoadSelfReport()!;
+            Assert.Equal(("AGE_35_44", "TEACHER", "UK"), (report.AgeRange, report.Profession, report.Region));
+            Assert.Equal([Category.Pets, Category.Music], report.Interests);
+            var snapshots = store.LoadAdSnapshots();
+            Assert.Equal(["Google", "Meta"], snapshots.Select(s => s.Platform)); // oldest first
+            Assert.Equal(["Video Games", "Astrology"], snapshots[0].Labels);
+            Assert.Equal([Category.Gaming], snapshots[0].Categories);
+            Assert.Equal(at, snapshots[0].At);
+
+            store.SaveSelfReport(null);
+            store.DeleteAdSnapshots();
+            Assert.Null(store.LoadSelfReport());
+            Assert.Empty(store.LoadAdSnapshots());
+        }
+    }
+
+    [Fact]
+    public void Keeps_only_the_newest_ad_imports()
+    {
+        var at = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        using var store = StateStore.Open(DbPath, new FakeProtector()).Store!;
+        store.AddAdSnapshot(new AdProfileSnapshot(at, "Meta", ["Fashion"], [Category.Fashion]));
+        for (var i = 0; i < AdProfileHistory.PerPlatform + 5; i++)
+        {
+            store.AddAdSnapshot(new AdProfileSnapshot(at.AddDays(i), "Google", ["Pets"], [Category.Pets]));
+        }
+
+        var kept = store.LoadAdSnapshots();
+        Assert.Equal(AdProfileHistory.PerPlatform + 1, kept.Count); // pruned per platform: Meta's one stays
+        Assert.Equal("Meta", kept[0].Platform);
+        Assert.Equal(at.AddDays(5), kept[1].At);
+
+        store.AddAdSnapshot(new AdProfileSnapshot(at.AddDays(400), "Google", ["Pets"], [Category.Pets]));
+        Assert.Single(store.LoadAdSnapshots()); // everything older than the retention went
+    }
+
+    [Fact]
+    public void A_self_report_without_its_key_is_not_mistaken_for_a_fresh_database()
+    {
+        using (var store = StateStore.Open(DbPath, new FakeProtector()).Store!)
+        {
+            store.SaveSelfReport(new SelfReport("AGE_25_34", null, null, []));
+        }
+
+        using (var connection = new SqliteConnection($"Data Source={DbPath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM meta WHERE key = 'data_key'";
+            command.ExecuteNonQuery();
+        }
+
+        Assert.Equal(StateOpenStatus.Reset, StateStore.Open(DbPath, new FakeProtector()).Status);
+    }
+
 }
 
 public class ActivityLogPersistenceTests

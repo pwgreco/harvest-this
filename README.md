@@ -32,6 +32,19 @@ modules run, and whether to start with Windows. Settings are saved to
 `%APPDATA%\harvest-this\settings.json`. The Intensity menu and Pause/Resume save
 automatically too.
 
+## Your profile (optional)
+
+*Your profile…* in the tray menu lets you steer decoys away from the real you. Everything is
+optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
+- **About you:** age range, kind of work, region and interests. Decoys then avoid your
+  interests and things typical of people like you, and favour things that aren't. It never
+  asks about gender, ethnicity, religion, sexuality, health or politics.
+- **Imported ad profiles:** paste the interests an ad platform says it has inferred about you
+  (for Google: My Ad Center, Manage privacy, "Categories used to show you ads"). Decoys
+  avoid those and favour the rest. Import again later to see whether they changed. Only the
+  labels the app recognises are kept, for up to 180 days; labels about sensitive subjects
+  are dropped. An import's effect fades out after 45 days and ends at 90.
+
 ## Is it working?
 
 - **Tray tooltip:** hover over the shield icon. It shows Running, Paused or Sleeping, the

@@ -1,0 +1,375 @@
+# Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
+# Ad-platform interest label|CATEGORY ("-": a sensitive or excluded category, never targeted).
+3D Printing|TECHNOLOGY
+AARP|RETIREMENT
+Accessories|FASHION
+Activewear|FASHION
+Adventure Travel|TRAVEL
+Agricultural Technology|AGRICULTURE
+Agriculture|AGRICULTURE
+Air Fryer|COOKING
+Air Travel|TRAVEL
+Alternative Medicine|-
+Ancestry|HISTORY
+Animation|ENTERTAINMENT
+Anti-Aging|BEAUTY
+Antiques|HISTORY
+Apps|TECHNOLOGY
+Aquaponics|AGRICULTURE
+Archaeology|HISTORY
+Armed Forces|-
+Aromatherapy|-
+Artificial Intelligence|TECHNOLOGY
+Assisted Living|RETIREMENT
+Astrology|-
+Astronomy|SCIENCE
+Auto Repair|AUTOMOTIVE
+Automotive|AUTOMOTIVE
+Ayurveda|-
+Baby Products|-
+Backpacking|OUTDOOR_RECREATION
+Baking|COOKING
+Banking|FINANCE
+Baseball|SPORTS
+Basketball|SPORTS
+Bathroom Renovation|HOME_IMPROVEMENT
+Beauty|BEAUTY
+Beekeeping|AGRICULTURE
+Beer & Spirits|FOOD
+Biology|SCIENCE
+Bird Watching|OUTDOOR_RECREATION
+Birds|PETS
+Board Games|GAMING
+Bodybuilding|FITNESS
+Books|ACADEMIC
+Boxing|SPORTS
+Budget Travel|TRAVEL
+Budgeting|FINANCE
+Business|BUSINESS
+Business News|BUSINESS
+Camping|OUTDOOR_RECREATION
+Candle Making|CRAFTS
+Canning|COOKING
+Car Detailing|AUTOMOTIVE
+Car Insurance|AUTOMOTIVE
+Car Parts|AUTOMOTIVE
+Car Reviews|AUTOMOTIVE
+Cars|AUTOMOTIVE
+Cats|PETS
+Celebrity News|ENTERTAINMENT
+Chakras|-
+Chemistry|SCIENCE
+Child Development|-
+Childcare|-
+Civic Engagement|-
+Classic Cars|AUTOMOTIVE
+Classical Music|MUSIC
+Clean Energy|ENVIRONMENT
+Climate Change|ENVIRONMENT
+Climate Science|SCIENCE
+Clothing|FASHION
+Cloud Computing|TECHNOLOGY
+Coffee|FOOD
+College Admissions|ACADEMIC
+College Sports|SPORTS
+Comedy|ENTERTAINMENT
+Commercial Real Estate|REAL_ESTATE
+Computers|TECHNOLOGY
+Concerts|MUSIC
+Conservation|ENVIRONMENT
+Console Gaming|GAMING
+Contracts|-
+Cooking|COOKING
+Cooking Classes|COOKING
+Cosmetics|BEAUTY
+Couples Therapy|-
+Credit Cards|FINANCE
+Cricket|SPORTS
+Criminal Defense|-
+Crochet|CRAFTS
+Crop Management|AGRICULTURE
+CrossFit|FITNESS
+Cruises|TRAVEL
+Cryptocurrency|FINANCE
+Crystals|-
+Cybersecurity|TECHNOLOGY
+Cycling|SPORTS
+Data Science|TECHNOLOGY
+Dating|-
+Day Trading|FINANCE
+Defense|-
+Dental Care|-
+Dermatology|BEAUTY
+Designer Brands|FASHION
+Desserts|COOKING
+DIY|HOME_IMPROVEMENT
+DJ Equipment|MUSIC
+Documentaries|ENTERTAINMENT
+Dogs|PETS
+Drones|TECHNOLOGY
+E-commerce|BUSINESS
+Education|ACADEMIC
+Elections|-
+Electric Vehicles|AUTOMOTIVE
+Electrical|HOME_IMPROVEMENT
+Embroidery|CRAFTS
+Employment Law|-
+Engagement|-
+Entertainment|ENTERTAINMENT
+Entrepreneurship|BUSINESS
+Environmental Policy|ENVIRONMENT
+Environmental Science|SCIENCE
+Esports|GAMING
+Essential Oils|-
+Estate Planning|-
+Exercise|FITNESS
+Extreme Sports|SPORTS
+Family Activities|-
+Family Law|-
+Family Vacations|TRAVEL
+Fantasy Sports|SPORTS
+Farm Equipment|AGRICULTURE
+Farming|AGRICULTURE
+Fashion|FASHION
+Fast Food|FOOD
+Finance|FINANCE
+Financial Planning|FINANCE
+Fish|PETS
+Fishing|OUTDOOR_RECREATION
+Fitness|FITNESS
+Fitness Trackers|FITNESS
+Flooring|HOME_IMPROVEMENT
+Food & Dining|FOOD
+Food Allergies|FOOD
+Food Delivery|FOOD
+Food Reviews|FOOD
+Football|SPORTS
+Forestry|AGRICULTURE
+Fragrance|BEAUTY
+Franchising|BUSINESS
+Game Development|GAMING
+Gardening|HOME_IMPROVEMENT
+Genealogy|HISTORY
+Genetics|SCIENCE
+GI Bill|-
+Golf|SPORTS
+Government|-
+Graduate School|ACADEMIC
+Green Living|ENVIRONMENT
+Grilling|COOKING
+Grocery Shopping|FOOD
+Gym|FITNESS
+Hair Care|BEAUTY
+Handbags|FASHION
+Health|-
+Healthcare|-
+Hiking|OUTDOOR_RECREATION
+Historical Events|HISTORY
+History|HISTORY
+Hockey|SPORTS
+Holistic Health|-
+Home Appraisal|REAL_ESTATE
+Home Buying|REAL_ESTATE
+Home Improvement|HOME_IMPROVEMENT
+Home Renovation|HOME_IMPROVEMENT
+Home Selling|REAL_ESTATE
+Home Workouts|FITNESS
+Homeschooling|ACADEMIC
+Hotels|TRAVEL
+Hunting|OUTDOOR_RECREATION
+Immigration Law|-
+Insurance|FINANCE
+Intellectual Property|-
+International Cuisine|COOKING
+International Relations|-
+Internet of Things|TECHNOLOGY
+Investing|FINANCE
+Jazz|MUSIC
+Jewelry|FASHION
+Jewelry Making|CRAFTS
+Kayaking|OUTDOOR_RECREATION
+Kids|-
+Kitchen Appliances|COOKING
+Kitchen Remodel|HOME_IMPROVEMENT
+Knitting|CRAFTS
+Landscaping|HOME_IMPROVEMENT
+Law|-
+Lawyers|-
+Leadership|BUSINESS
+Legal|-
+Legal Advice|-
+Legislation|-
+Livestock|AGRICULTURE
+Loans|FINANCE
+Luxury Travel|TRAVEL
+Makeup|BEAUTY
+Management|BUSINESS
+Marathon|FITNESS
+Marine Biology|SCIENCE
+Marketing|BUSINESS
+Marriage|-
+Martial Arts|SPORTS
+Meal Kits|FOOD
+Meal Prep|COOKING
+Medical Conditions|-
+Medical Devices|-
+Medicare|RETIREMENT
+Meditation|-
+Men's Fashion|FASHION
+Men's Grooming|BEAUTY
+Mental Health|-
+Military|-
+Military History|-
+MMA|SPORTS
+Mobile Gaming|GAMING
+Mortgages|REAL_ESTATE
+Motorcycles|AUTOMOTIVE
+Movies|ENTERTAINMENT
+Museums|HISTORY
+Music|MUSIC
+Music Festivals|MUSIC
+Music Production|MUSIC
+Music Streaming|MUSIC
+Music Theory|MUSIC
+Musical Instruments|MUSIC
+Mutual Funds|FINANCE
+Nail Art|BEAUTY
+National Parks|OUTDOOR_RECREATION
+Natural Beauty|BEAUTY
+Neuroscience|SCIENCE
+Newborn Care|-
+News|-
+Nutrition|-
+Olympics|SPORTS
+Online Dating|-
+Online Learning|ACADEMIC
+Organic Farming|AGRICULTURE
+Organic Food|FOOD
+Painting|HOME_IMPROVEMENT
+Paleontology|SCIENCE
+Paper Crafts|CRAFTS
+Parenting|-
+PC Gaming|GAMING
+Pensions|RETIREMENT
+Personal Finance|FINANCE
+Personal Training|FITNESS
+Pet Adoption|PETS
+Pet Health|PETS
+Pet Supplies|PETS
+Pet Training|PETS
+Pets|PETS
+Pharmaceuticals|-
+Physical Therapy|-
+Physics|SCIENCE
+Pilates|FITNESS
+Plumbing|HOME_IMPROVEMENT
+Plus Size Fashion|FASHION
+Podcasts|ENTERTAINMENT
+Political Commentary|-
+Politics|-
+Pottery|CRAFTS
+Power Tools|HOME_IMPROVEMENT
+Pregnancy|-
+Programming|TECHNOLOGY
+Property Investment|REAL_ESTATE
+Property Management|REAL_ESTATE
+Public Policy|-
+Quilting|CRAFTS
+Ranching|AGRICULTURE
+Real Estate|REAL_ESTATE
+Recipes|COOKING
+Recycling|ENVIRONMENT
+Reiki|-
+Relationships|-
+Remote Work|BUSINESS
+Renewable Energy|ENVIRONMENT
+Renting|REAL_ESTATE
+Reptiles|PETS
+Research|ACADEMIC
+Restaurants|FOOD
+Retirement|RETIREMENT
+Retirement Planning|FINANCE
+Retro Gaming|GAMING
+Road Trips|TRAVEL
+Robotics|TECHNOLOGY
+Rock Climbing|OUTDOOR_RECREATION
+Rugby|SPORTS
+Running|FITNESS
+Scholarships|ACADEMIC
+School Supplies|-
+Science|SCIENCE
+Scrapbooking|CRAFTS
+Senior Health|RETIREMENT
+Senior Living|RETIREMENT
+Senior Travel|RETIREMENT
+Sewing|CRAFTS
+Shoes|FASHION
+Shopping|FASHION
+Skincare|BEAUTY
+Slow Cooker|COOKING
+Small Animals|PETS
+Small Business|BUSINESS
+Smart Home|TECHNOLOGY
+Smartphones|TECHNOLOGY
+Soccer|SPORTS
+Social Security|RETIREMENT
+Software|TECHNOLOGY
+Solo Travel|TRAVEL
+Songwriting|MUSIC
+Space Exploration|SCIENCE
+Sports|SPORTS
+Sports Nutrition|FITNESS
+Stand-up Comedy|ENTERTAINMENT
+Startups|BUSINESS
+STEM Education|ACADEMIC
+Stock Market|FINANCE
+Streaming|ENTERTAINMENT
+Street Food|FOOD
+Streetwear|FASHION
+Study Abroad|ACADEMIC
+Supply Chain|BUSINESS
+Sustainability|ENVIRONMENT
+Sustainable Fashion|FASHION
+Swimming|SPORTS
+Tarot|-
+Tax Preparation|FINANCE
+Tech Gadgets|TECHNOLOGY
+Technology|TECHNOLOGY
+Tennis|SPORTS
+Test Prep|ACADEMIC
+Theater|ENTERTAINMENT
+Theme Parks|ENTERTAINMENT
+Therapy|-
+Tires|AUTOMOTIVE
+Toddler Activities|-
+Tourism|TRAVEL
+Track and Field|SPORTS
+Trail Running|OUTDOOR_RECREATION
+Travel|TRAVEL
+Travel Insurance|TRAVEL
+Trucks|AUTOMOTIVE
+Tutoring|ACADEMIC
+TV|ENTERTAINMENT
+VA Benefits|-
+Vacation Rentals|TRAVEL
+Vegan Food|FOOD
+Veterans|-
+Veterinary|PETS
+Video Games|GAMING
+Vintage Fashion|FASHION
+Vinyl Records|MUSIC
+Virtual Reality Gaming|GAMING
+Vision Care|-
+Vitamins & Supplements|-
+Voting|-
+Wearable Technology|TECHNOLOGY
+Web Development|TECHNOLOGY
+Wedding Planning|-
+Weddings|-
+Weight Training|FITNESS
+Wellness|-
+Wine|FOOD
+Women's Fashion|FASHION
+Woodworking|HOME_IMPROVEMENT
+World History|HISTORY
+Yoga|FITNESS

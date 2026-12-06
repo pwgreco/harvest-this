@@ -23,6 +23,10 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
      connections. This makes DNS noise part of browsing, not a separate module.
   3. Detect Secure DNS and send the noise to the same DoH resolver, or skip DNS noise when it's on.
   Today it's on by default for new installs.
+- **Gender in the self-report? (raised in M8a)** fauxx's self-report asks for binary gender
+  and has 15 rules that use it. The guardrails rule out modelling gender identity, so
+  harvest-this doesn't ask, and those rules were dropped. Keep it that way, or offer it as an
+  optional field?
 
 ## Decisions (2026-12-06)
 
@@ -79,8 +83,9 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
   ad pollution as page views only (module 2)
 - [x] M7: DNS noise (module 5)
-- [ ] M8: Targeting layers 1–2 (self-report, ad-profile import), app signals (module 6),
-  effect measurement (compare imported ad profiles over time)
+- [x] M8a: Targeting layers 1–2: self-report and pasted ad-profile import ("Your profile")
+- [ ] M8b: Effect measurement (compare imported ad profiles over time)
+- [ ] M8c: App signals (module 6)
 - [ ] M9: Power and metered-network awareness; winget manifest; code signing
 
 ## Later (not yet scheduled)
@@ -88,3 +93,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - Second result click in some search sessions (back to the results, open another), as fauxx allows.
 - Popularity weighting of crawl-list sites (needs the Tranco list; see the open question above).
 - Zero follow-up links at Max intensity, so Max spends its budget on breadth.
+- Persona generation that knows the user's profile: soft-weight templates away from the
+  user's close and confirmed categories, and avoid personas with the user's own profession
+  and age range (M8a realism review). Layers 1–2 are already clamped and spare the persona's
+  interests, so this is polish.

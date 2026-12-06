@@ -145,3 +145,29 @@ for t in templates:
     header + "# archetype|age range|profession|region|interests. Interests in excluded categories are dropped, as are\n# archetypes that encode a sensitive attribute (see ARCHETYPE_DENY in the importer).\n"
     + "\n".join(out) + "\n", encoding="utf-8")
 print(f"templates: {len(out)} of {len(templates)}")
+
+# 5. Ad-platform label map (layer 2): "label|CATEGORY". Labels fauxx maps to a category we
+# exclude are kept as "label|-", so the mapper recognises them and maps them to nothing.
+cmap = json.loads((fauxx / "platform_category_map.json").read_text(encoding="utf-8"))
+rows = [f"{label}|{cat if cat in kept_categories else '-'}" for label, cat in sorted(cmap.items(), key=lambda kv: kv[0].lower())]
+(data / "platform_category_map.txt").write_text(
+    header + "# Ad-platform interest label|CATEGORY (\"-\": a sensitive or excluded category, never targeted).\n"
+    + "\n".join(rows) + "\n", encoding="utf-8")
+print(f"platform labels: {len(rows)}")
+
+# 6. Demographic distance rules (layer 1): "age|profession|region|close|distant", empty = any.
+# Rules that use gender are dropped (guardrail 5: no gender modelling), and so are excluded categories.
+rules = json.loads((fauxx / "demographic_distance_rules.json").read_text(encoding="utf-8"))
+rows = []
+for r in rules:
+    if r.get("gender"):
+        continue
+    close = [c for c in r.get("close", []) if c in kept_categories]
+    distant = [c for c in r.get("distant", []) if c in kept_categories]
+    if not close and not distant:
+        continue
+    rows.append("|".join([r.get("ageRange") or "", r.get("profession") or "", r.get("region") or "", ",".join(close), ",".join(distant)]))
+(data / "distance_rules.txt").write_text(
+    header + "# age range|profession|region|close categories|distant categories (empty field: any). Gender rules dropped.\n"
+    + "\n".join(rows) + "\n", encoding="utf-8")
+print(f"distance rules: {len(rows)} of {len(rules)}")

@@ -62,7 +62,7 @@ Effectiveness depends on two properties:
 | `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Picks each session's source by `INoiseSource.Weight` (search 0.5, browse 0.35, ads 0.15, dns 0.1, normalized over the enabled modules). Started and paused by the Tray. Raises `ActionCompleted`/`Faulted` *after* backoff bookkeeping; subscriber exceptions are contained. |
 | `ActivityLog` / `StatusText` | `Core/Activity/` | Record of recent decoys (500 in memory) and today's totals, plus the plain-language status lines for the tray. Decoys only. Each entry is saved to `StateStore` and restored at startup. |
 | `StateStore` / `FieldCipher` / `IKeyProtector` | `Core/State/` | Encrypted SQLite `%APPDATA%\harvest-this\state.db`: personas (the last 10) and the decoy activity log (30 days, at most 20,000 rows). Each sensitive field is AES-256-GCM encrypted under a random data key, with its table and row bound as associated data. The data key is wrapped by DPAPI (CurrentUser, `DpapiKeyProtector` in Tray). Only row ids, persona creation times and activity timestamps are stored in plain. An unreadable database (corrupt, or a key this account can't unwrap) is set aside as `.bad`, and the app starts fresh. If state can't be opened, it runs without persistence. |
-| `TargetingEngine` / `PersonaRotation` / `PersonaGenerator` | `Core/Targeting/` | Category weight map from layers 0 and 3 (see below); the live persona, whose id picks the isolated browser profile. |
+| `TargetingEngine` / `PersonaRotation` / `PersonaGenerator` / `TargetingInputs` | `Core/Targeting/` | Category weight map from layers 0–3 (see below); the live persona, whose id picks the isolated browser profile. `TargetingInputs` carries the user's self-report and ad-profile imports. |
 | `CrawlList` | `Core/Sources/` | fauxx's curated pages per category (`Data/crawl_urls.txt`), re-filtered on load. Its sites are also the allow-list for result clicks. |
 | `LinkPicker` / `INavigationGate` | `Core/Execution/` | Pure rules for which link on a loaded page a browser decoy may open (see modules 1 and 3): never a link the page marks as an ad or sponsored, a login, account, cart or checkout page (by path, path token, host label or query), a site's own click redirector, or a download. Also the scripts that list links and find an uncovered point on one. Every extra page load asks the gate (`RateLimiter`) first and reports the outcome back. |
 | `PersonaHabits` / `DwellTime` | `Core/Targeting/`, `Core/Sources/` | Per-persona click chance, follow habit, reading speed and favourite sites, derived from the persona id. Dwell is a mix: 18% quick bounces, a lognormal body, 4% long reads. |
@@ -75,20 +75,44 @@ Effectiveness depends on two properties:
 
 The engine produces a weight for each content category. Sources sample topics, sites and
 queries from that weight map. Layer weights are multiplied, normalized to sum to 1, and
-clamped at a minimum of 0.001:
+clamped at a minimum of 0.005:
 
 - **Layer 0, base popularity:** square-root-damped popularity, so rare categories still appear.
-- **Layer 1, self-report (optional):** suppresses categories typical of the user (×0.15)
+- **Layer 1, self-report (optional):** suppresses categories typical of the user (×0.3)
   and boosts distant ones (×2.5).
 - **Layer 2, ad-profile import (optional):** reads Google My Ad Center or Takeout files the
-  user provides. Confirmed interests ×0.05, unseen ones ×3.
+  user provides. Confirmed interests ×0.2, unseen ones ×2.
 - **Layer 3, persona rotation (on by default):** a synthetic persona (age, job, interests,
   region) lives 30–90 days, and modules phase in over its first 20%.
 
 Never model sensitive attributes (race, religion, sexuality, gender identity, disability,
 politics) in rules.
 
-**Built so far (M5b): layers 0 and 3.**
+**Layers 1 and 2 (M8a).** Both are neutral until the user fills them in, in the tray's
+*Your profile…* window. `TargetingInputs` holds them and the Tray saves them encrypted in
+state.db (`self_report` and `ad_snapshots` tables).
+- **Layer 1, self-report (`SelfReportLayer`):** the user may give an age range, kind of work,
+  region and interests. Their interests, and categories that fauxx's distance rules
+  (`Data/distance_rules.txt`) call close to them, weigh 0.3. Distant ones weigh 2.5, and close
+  wins. fauxx's rules that use gender are dropped, and the app never asks for gender.
+- **Layer 2, ad-profile import (`AdProfileImport`, `CategoryMapper`, `AdProfileLayer`):**
+  - The user pastes the interest list an ad platform shows them (Google's My Ad Center:
+    "Categories used to show you ads"). Labels map to categories via fauxx's table
+    (`Data/platform_category_map.txt`), whole-word category names, then keyword rules.
+  - Sensitive labels (health, dating, parenting, politics and others) map to nothing.
+  - Each platform's latest import sets confirmed categories to 0.2, or 0.1 if they were also
+    in an import from that platform at least a day earlier (a quick re-paste isn't evidence).
+    Everything absent weighs 2. An import has full effect for 45 days, then fades out by 90
+    (weights are raised to a power that falls from 1 to 0), so the mix never jumps in a day.
+  - Only labels that map to a category are kept (encrypted), for measurement: imports from
+    the last 180 days, at most 20 per platform (`AdProfileHistory`).
+- **Combining layers 1 and 2 (`TargetingEngine.UserFactor`):** their product is jittered
+  per persona (×0.7–1.4, stable per persona and category), clamped to [0.25, 3], and never
+  below 0.5 for the persona's own interests. fauxx's stacked numbers reach ×0.003, which
+  makes the decoys the exact complement of the user: the same holes in every persona, which
+  can be read as negative space, and personas that never browse what they claim to like.
+
+**Built in M5b: layers 0 and 3.**
 - **Categories:** 25 of fauxx's 32. MEDICAL, LEGAL, POLITICS, RELATIONSHIPS_DATING,
   WELLNESS_ALTERNATIVE, MILITARY_DEFENSE and PARENTING are dropped under guardrail 5.
   Parenting is dropped because it plants new-baby and family-breakdown signals.
@@ -101,7 +125,7 @@ politics) in rules.
     are never shown.
   - Up to 2 more interests are drawn by popularity, with at most 5 in total.
   - A new persona may share at most 60% of its traits with the previous one.
-- **Final mix:** the product of the layers, normalized, with a floor of 0.1% per category.
+- **Final mix:** the product of the layers, normalized, with a floor of 0.5% per category.
 - **Not ported yet:**
   - fauxx's staggered per-channel adoption. We have only one channel so far.
   - Joint sampling of demographics.

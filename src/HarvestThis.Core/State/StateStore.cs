@@ -129,6 +129,8 @@ public sealed class StateStore : IDisposable
                 CREATE TABLE IF NOT EXISTS personas (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, data BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, data BLOB NOT NULL);
                 CREATE INDEX IF NOT EXISTS activity_at ON activity (at);
+                CREATE TABLE IF NOT EXISTS self_report (id INTEGER PRIMARY KEY CHECK (id = 1), data BLOB NOT NULL);
+                CREATE TABLE IF NOT EXISTS ad_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, data BLOB NOT NULL);
                 """);
 
             var version = ReadMeta(connection, "schema_version");
@@ -305,6 +307,123 @@ public sealed class StateStore : IDisposable
         }
     }
 
+    /// <summary>Saves what the user told the app about themselves; null deletes it.</summary>
+    public void SaveSelfReport(SelfReport? report)
+    {
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var command = _connection.CreateCommand();
+            if (report is null)
+            {
+                command.CommandText = "DELETE FROM self_report";
+            }
+            else
+            {
+                var json = JsonSerializer.Serialize(SelfReportRecord.From(report), Json);
+                command.CommandText = "INSERT INTO self_report (id, data) VALUES (1, $data) ON CONFLICT (id) DO UPDATE SET data = excluded.data";
+                command.Parameters.AddWithValue("$data", _cipher.Encrypt(json, "self_report.data:1"));
+            }
+
+            command.ExecuteNonQuery();
+        }
+    }
+
+    public SelfReport? LoadSelfReport()
+    {
+        string? json;
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var command = _connection.CreateCommand();
+            command.CommandText = "SELECT data FROM self_report WHERE id = 1";
+            json = command.ExecuteScalar() is byte[] data ? TryDecrypt(data, "self_report.data:1") : null;
+        }
+
+        return json is null ? null : TryParse(json, j => JsonSerializer.Deserialize<SelfReportRecord>(j, Json)?.ToSelfReport());
+    }
+
+    /// <summary>
+    /// Adds an imported ad profile, then prunes to what <see cref="AdProfileHistory.Keep"/> keeps
+    /// as of the new import's time. Rows that no longer decrypt or parse are pruned too.
+    /// </summary>
+    public void AddAdSnapshot(AdProfileSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var at = snapshot.At.ToUnixTimeMilliseconds();
+        var json = JsonSerializer.Serialize(AdSnapshotRecord.From(snapshot), Json);
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var transaction = _connection.BeginTransaction();
+            using (var insert = _connection.CreateCommand())
+            {
+                insert.CommandText = "INSERT INTO ad_snapshots (at, data) VALUES ($at, $data)";
+                insert.Parameters.AddWithValue("$at", at);
+                insert.Parameters.AddWithValue("$data", _cipher.Encrypt(json, AdSnapshotContext(at)));
+                insert.ExecuteNonQuery();
+            }
+
+            var rows = ReadAdSnapshotRows();
+            var kept = new HashSet<AdProfileSnapshot>(
+                AdProfileHistory.Keep(rows.Select(r => r.Snapshot).OfType<AdProfileSnapshot>(), snapshot.At),
+                ReferenceEqualityComparer.Instance);
+            foreach (var (id, row) in rows)
+            {
+                if (row is null || !kept.Contains(row))
+                {
+                    using var delete = _connection.CreateCommand();
+                    delete.CommandText = "DELETE FROM ad_snapshots WHERE id = $id";
+                    delete.Parameters.AddWithValue("$id", id);
+                    delete.ExecuteNonQuery();
+                }
+            }
+
+            transaction.Commit();
+        }
+    }
+
+    /// <summary>Imported ad profiles, oldest first. Rows that fail to decrypt or parse are skipped.</summary>
+    public IReadOnlyList<AdProfileSnapshot> LoadAdSnapshots()
+    {
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return [.. ReadAdSnapshotRows().Select(r => r.Snapshot).OfType<AdProfileSnapshot>()];
+        }
+    }
+
+    // Caller holds _lock. Null where a row fails to decrypt or parse.
+    private List<(long Id, AdProfileSnapshot? Snapshot)> ReadAdSnapshotRows()
+    {
+        var rows = new List<(long Id, long At, byte[] Data)>();
+        using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = "SELECT id, at, data FROM ad_snapshots ORDER BY at, id";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                rows.Add((reader.GetInt64(0), reader.GetInt64(1), (byte[])reader.GetValue(2)));
+            }
+        }
+
+        return [.. rows.Select(r => (r.Id, TryDecrypt(r.Data, AdSnapshotContext(r.At)) is { } json
+            ? TryParse(json, j => JsonSerializer.Deserialize<AdSnapshotRecord>(j, Json)?.ToSnapshot())
+            : null))];
+    }
+
+    /// <summary>Deletes every imported ad profile.</summary>
+    public void DeleteAdSnapshots()
+    {
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var command = _connection.CreateCommand();
+            command.CommandText = "DELETE FROM ad_snapshots";
+            command.ExecuteNonQuery();
+        }
+    }
+
     public void Dispose()
     {
         lock (_lock)
@@ -353,6 +472,8 @@ public sealed class StateStore : IDisposable
 
     private static string PersonaContext(string id) => "personas.data:" + id;
 
+    private static string AdSnapshotContext(long at) => "ad_snapshots.data:" + at.ToString(CultureInfo.InvariantCulture);
+
     private static string ActivityContext(long at) => "activity.data:" + at.ToString(CultureInfo.InvariantCulture);
 
     private static void Execute(SqliteConnection connection, string sql)
@@ -365,7 +486,7 @@ public sealed class StateStore : IDisposable
     private static bool HasRows(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT EXISTS (SELECT 1 FROM personas) OR EXISTS (SELECT 1 FROM activity)";
+        command.CommandText = "SELECT EXISTS (SELECT 1 FROM personas) OR EXISTS (SELECT 1 FROM activity) OR EXISTS (SELECT 1 FROM self_report) OR EXISTS (SELECT 1 FROM ad_snapshots)";
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
     }
 
@@ -423,5 +544,26 @@ public sealed class StateStore : IDisposable
 
         public ActivityEntry ToEntry() => new(
             DateTimeOffset.FromUnixTimeMilliseconds(At).ToOffset(TimeSpan.FromMinutes(OffsetMinutes)), Source, Kind, Query, Host, Outcome);
+    }
+
+    private sealed record SelfReportRecord(string? AgeRange, string? Profession, string? Region, IReadOnlyList<string> Interests)
+    {
+        public static SelfReportRecord From(SelfReport r) => new(r.AgeRange, r.Profession, r.Region, [.. r.Interests.Select(c => c.DataName())]);
+
+        public SelfReport ToSelfReport() => new SelfReport(
+            AgeRange, Profession, Region,
+            [.. (Interests ?? []).Select(n => Categories.TryParseDataName(n, out var c) ? (Category?)c : null).OfType<Category>()]).Sanitized();
+    }
+
+    private sealed record AdSnapshotRecord(long At, string Platform, IReadOnlyList<string> Labels, IReadOnlyList<string> Categories)
+    {
+        public static AdSnapshotRecord From(AdProfileSnapshot s) =>
+            new(s.At.ToUnixTimeMilliseconds(), s.Platform, s.Labels, [.. s.Categories.Select(c => c.DataName())]);
+
+        public AdProfileSnapshot? ToSnapshot() => Platform is null ? null : new AdProfileSnapshot(
+            DateTimeOffset.FromUnixTimeMilliseconds(At),
+            Platform,
+            Labels ?? [],
+            [.. (Categories ?? []).Select(n => Targeting.Categories.TryParseDataName(n, out var c) ? (Category?)c : null).OfType<Category>()]);
     }
 }
