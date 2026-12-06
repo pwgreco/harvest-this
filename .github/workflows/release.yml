@@ -39,17 +39,25 @@ jobs:
           (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip" | Out-File -Encoding ascii "$zip.sha256"
           "ZIP=$zip" | Out-File -Append $env:GITHUB_ENV
 
-      - uses: actions/attest-build-provenance@v2
+      # GitHub only offers attestations for public repos (or org-owned private ones).
+      - if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v2
         with:
           subject-path: ${{ env.ZIP }}
 
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRIVATE: ${{ github.event.repository.private }}
         shell: bash
         run: |
+          notes="Unsigned build: Windows SmartScreen will warn on first run. Verify the download with the .sha256 file."
+          if [[ "$PRIVATE" != "true" ]]; then
+            notes+=" Build provenance: gh attestation verify $ZIP --repo $GITHUB_REPOSITORY"
+          fi
+          notes+=" Source for this release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME"
           prerelease=()
           [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=(--prerelease)  # e.g. v0.1.0-alpha.1
           gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" "${prerelease[@]}" \
             --title "$GITHUB_REF_NAME" --generate-notes \
-            --notes "Unsigned build: Windows SmartScreen will warn on first run. Verify with the .sha256 file or 'gh attestation verify $ZIP --repo $GITHUB_REPOSITORY'. Source for this release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME"
+            --notes "$notes"
