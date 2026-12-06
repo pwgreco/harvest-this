@@ -127,6 +127,7 @@ internal sealed class TrayContext : ApplicationContext
                 new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.CookieSaturation, recent),
                 new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.AdPollution, recent),
                 new DnsNoiseSource(targeting, crawl, dependencies, recent),
+                new AppStoreNoiseSource(targeting), // off by default: not in AppSettings' default modules
             ],
             safety: safety,
             // The scheduler gets its own Random: the UI thread can reach it via the Intensity setter.

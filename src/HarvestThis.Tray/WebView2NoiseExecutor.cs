@@ -575,6 +575,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
 
         web.NewWindowRequested += (_, e) => e.Handled = true; // popups and popunders go nowhere
         web.DownloadStarting += (_, e) => e.Cancel = true;
+        web.LaunchingExternalUriScheme += (_, e) => e.Cancel = true; // never ms-windows-store:, mailto: etc., however a page asks
         web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         web.NavigationStarting += (_, e) =>
         {

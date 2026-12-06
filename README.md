@@ -25,6 +25,10 @@ entirely).
 DNS noise is visible to whoever runs your network's DNS, for example your employer on a
 work-managed PC. Turn off the **dns** module in Settings if that matters.
 
+The **apps** module is off by default. Turned on, it occasionally searches the Microsoft
+Store website for apps in decoy categories ("meal planner", "fishing forecast"). It only
+loads the search results and never opens, installs or gets an app.
+
 ## Settings
 
 Right-click the tray icon and choose **Settings…** to set intensity, active hours, which

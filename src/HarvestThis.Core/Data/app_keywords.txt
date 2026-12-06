@@ -1,0 +1,204 @@
+# Microsoft Store search phrases per category, for module 6 (app signals). Format: CATEGORY|phrase.
+# The first phrase in each category is from fauxx's AppSignalModule EN table
+# (https://github.com/digital-grease/fauxx, AGPL-3.0, commit 55e4ebacf627b043dd1ac4348c6e4fbf37d2dec9);
+# the rest are original: short generic phrases and app names, the way people search a store. Sensitive categories are left out, as everywhere else.
+ACADEMIC|study flashcards homework
+ACADEMIC|language learning
+ACADEMIC|graphing calculator
+ACADEMIC|duolingo
+ACADEMIC|flashcards
+ACADEMIC|dictionary
+ACADEMIC|calculator
+ACADEMIC|pdf reader
+AGRICULTURE|farming agriculture
+AGRICULTURE|crop planner
+AGRICULTURE|farm weather
+AGRICULTURE|farm simulator
+AGRICULTURE|garden planner
+AGRICULTURE|weather radar
+AGRICULTURE|soil test
+AGRICULTURE|livestock tracker
+AUTOMOTIVE|car maintenance repair
+AUTOMOTIVE|obd2 car diagnostics
+AUTOMOTIVE|fuel mileage log
+AUTOMOTIVE|car racing
+AUTOMOTIVE|car parts
+AUTOMOTIVE|gas prices
+AUTOMOTIVE|car manual
+AUTOMOTIVE|traffic
+BEAUTY|makeup beauty tutorial
+BEAUTY|nail art ideas
+BEAUTY|hairstyle ideas
+BEAUTY|makeup
+BEAUTY|photo editor beauty
+BEAUTY|hairstyles
+BEAUTY|skincare routine
+BEAUTY|nail designs
+BUSINESS|business invoicing productivity
+BUSINESS|project management
+BUSINESS|note taking
+BUSINESS|invoice
+BUSINESS|zoom
+BUSINESS|slack
+BUSINESS|spreadsheet
+BUSINESS|pdf editor
+COOKING|recipe app
+COOKING|meal planner
+COOKING|grocery list
+COOKING|recipes
+COOKING|cookbook
+COOKING|kitchen timer
+COOKING|meal prep
+COOKING|baking
+CRAFTS|craft ideas diy
+CRAFTS|knitting patterns
+CRAFTS|drawing app
+CRAFTS|sketchbook
+CRAFTS|crochet
+CRAFTS|sewing patterns
+CRAFTS|paint
+CRAFTS|origami
+ENTERTAINMENT|movies streaming
+ENTERTAINMENT|tv show tracker
+ENTERTAINMENT|video player
+ENTERTAINMENT|netflix
+ENTERTAINMENT|vlc
+ENTERTAINMENT|movies
+ENTERTAINMENT|prime video
+ENTERTAINMENT|hulu
+ENVIRONMENT|carbon footprint sustainability
+ENVIRONMENT|recycling guide
+ENVIRONMENT|plant identifier
+ENVIRONMENT|weather
+ENVIRONMENT|plant care
+ENVIRONMENT|solar
+ENVIRONMENT|nature sounds
+ENVIRONMENT|tree identification
+FASHION|fashion outfit style
+FASHION|wardrobe organizer
+FASHION|outfit planner
+FASHION|shein
+FASHION|closet
+FASHION|style
+FASHION|outfit
+FASHION|sneakers
+FINANCE|budget finance
+FINANCE|expense tracker
+FINANCE|stock market tracker
+FINANCE|budget
+FINANCE|money manager
+FINANCE|stocks
+FINANCE|crypto prices
+FINANCE|calculator finance
+FITNESS|fitness tracker
+FITNESS|running app
+FITNESS|home workout
+FITNESS|workout
+FITNESS|yoga
+FITNESS|steps counter
+FITNESS|strava
+FITNESS|fitness
+FOOD|food delivery restaurant
+FOOD|restaurant reviews
+FOOD|coffee shop finder
+FOOD|doordash
+FOOD|uber eats
+FOOD|restaurants
+FOOD|starbucks
+FOOD|food
+GAMING|strategy games
+GAMING|puzzle games
+GAMING|racing games
+GAMING|minecraft
+GAMING|roblox
+GAMING|xbox
+GAMING|chess
+GAMING|solitaire
+HISTORY|history trivia museum
+HISTORY|world history timeline
+HISTORY|ancient civilizations
+HISTORY|history
+HISTORY|museum
+HISTORY|timeline
+HISTORY|encyclopedia
+HISTORY|world atlas
+HOME_IMPROVEMENT|home improvement diy
+HOME_IMPROVEMENT|room planner 3d
+HOME_IMPROVEMENT|paint color visualizer
+HOME_IMPROVEMENT|home design
+HOME_IMPROVEMENT|floor plan
+HOME_IMPROVEMENT|measure
+HOME_IMPROVEMENT|interior design
+HOME_IMPROVEMENT|tools
+MUSIC|music streaming radio
+MUSIC|guitar tuner
+MUSIC|music player
+MUSIC|spotify
+MUSIC|itunes
+MUSIC|piano
+MUSIC|audio editor
+MUSIC|dj
+OUTDOOR_RECREATION|hiking trails outdoor
+OUTDOOR_RECREATION|fishing forecast
+OUTDOOR_RECREATION|camping guide
+OUTDOOR_RECREATION|alltrails
+OUTDOOR_RECREATION|fishing
+OUTDOOR_RECREATION|camping
+OUTDOOR_RECREATION|gps
+OUTDOOR_RECREATION|topo maps
+PETS|pet care dog cat
+PETS|dog training
+PETS|aquarium
+PETS|pet
+PETS|dog
+PETS|cat games
+PETS|pet tracker
+PETS|vet
+REAL_ESTATE|real estate home search
+REAL_ESTATE|home value estimate
+REAL_ESTATE|apartment finder
+REAL_ESTATE|zillow
+REAL_ESTATE|realtor
+REAL_ESTATE|house plans
+REAL_ESTATE|rent
+REAL_ESTATE|home buying
+RETIREMENT|retirement planning
+RETIREMENT|retirement calculator
+RETIREMENT|pension planner
+RETIREMENT|retirement
+RETIREMENT|savings planner
+RETIREMENT|social security
+RETIREMENT|annuity calculator
+RETIREMENT|pension
+SCIENCE|science news research
+SCIENCE|astronomy star map
+SCIENCE|periodic table
+SCIENCE|astronomy
+SCIENCE|chemistry
+SCIENCE|physics
+SCIENCE|microscope
+SCIENCE|space
+SPORTS|sports scores
+SPORTS|football live scores
+SPORTS|basketball scores
+SPORTS|espn
+SPORTS|nfl
+SPORTS|nba
+SPORTS|soccer
+SPORTS|golf
+TECHNOLOGY|tech news gadgets
+TECHNOLOGY|system monitor
+TECHNOLOGY|code editor
+TECHNOLOGY|vpn
+TECHNOLOGY|7zip
+TECHNOLOGY|visual studio code
+TECHNOLOGY|powertoys
+TECHNOLOGY|terminal
+TRAVEL|travel planning
+TRAVEL|flight tracker
+TRAVEL|offline maps
+TRAVEL|maps
+TRAVEL|booking
+TRAVEL|expedia
+TRAVEL|airbnb
+TRAVEL|translator

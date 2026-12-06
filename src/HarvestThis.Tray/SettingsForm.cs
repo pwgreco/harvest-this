@@ -12,7 +12,7 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox _intensity = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly NumericUpDown _start = new() { Minimum = 0, Maximum = 23, Width = 60 };
     private readonly NumericUpDown _end = new() { Minimum = 0, Maximum = 23, Width = 60 };
-    private readonly CheckedListBox _modules = new() { Height = 70, Width = 260, CheckOnClick = true };
+    private readonly CheckedListBox _modules = new() { Height = 95, Width = 260, CheckOnClick = true };
     private readonly CheckBox _autostart = new() { Text = "Start with Windows", AutoSize = true };
 
     public SettingsForm(AppSettings current, IReadOnlyList<string> availableModules)

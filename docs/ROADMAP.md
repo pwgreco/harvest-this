@@ -85,7 +85,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M7: DNS noise (module 5)
 - [x] M8a: Targeting layers 1–2: self-report and pasted ad-profile import ("Your profile")
 - [x] M8b: Effect measurement (compare imported ad profiles over time)
-- [ ] M8c: App signals (module 6)
+- [x] M8c: App signals (module 6)
 - [ ] M9: Power and metered-network awareness; winget manifest; code signing
 
 ## Later (not yet scheduled)
@@ -99,3 +99,6 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
   interests, so this is polish.
 - A control series for effect measurement (fauxx's "control" imports from an account that
   gets no decoys), to tell the decoys' effect apart from the platform's own changes.
+- App signals: open an app's detail page from some store searches (a page view, never "Get"),
+  and bunch store sessions into a few bursts a week. Needs a store-specific link pick in the
+  WebView2 executor and a clock-aware cap (M8c realism review).
