@@ -82,6 +82,10 @@ public sealed class NoiseEngine
 
     public bool IsActiveTime => _scheduler.IsActiveTime();
 
+    public ScheduleState ScheduleState => _scheduler.State;
+
+    public DateTimeOffset? AwayUntil => _scheduler.AwayUntil;
+
     /// <summary>Names of all sources the engine was built with.</summary>
     public IReadOnlyList<string> AvailableSources => _allSources.Select(s => s.Name).ToList();
 

@@ -4,22 +4,19 @@
 
 The repo owner decides these. Agents: raise them, don't settle them silently.
 
-1. **Robots.txt and search endpoints.** Google, Bing and Yahoo disallow `/search` in
-   robots.txt for crawlers. Decoy searches are one-at-a-time user-like navigations, not
-   crawling, and fauxx does the same. Should we accept that explicitly, or limit search
-   noise to WebView2 (M4), where it is ordinary browser navigation?
-2. **Absolute rates on a home IP.** fauxx's Medium (60/hour) works out to ~900 searches a
-   day, far above a human's. That's more noise, but also more risk that engines flag the
-   household IP and show CAPTCHAs to the real user. Options: keep fauxx's rates; treat
-   intensity as a daily mean shaped by a diurnal curve with "away" blocks (proposed for M5);
-   or lower the search share once other modules exist. Until decided, the per-engine cap
-   (60/hour per host) and block backoff limit the damage.
-3. **SmartScreen for decoy browsing.** WebView2 checks visited URLs with Microsoft SmartScreen
+1. **SmartScreen for decoy browsing.** WebView2 checks visited URLs with Microsoft SmartScreen
    by default. Kept on for now: it protects against malicious pages, at the cost of telling
-   Microsoft the decoy URLs (not the user's real browsing). Turn it off?
+   Microsoft the decoy URLs (not the user's real browsing). Recommendation: keep it on.
+   Owner to confirm or turn it off.
 
 ## Decisions (2026-12-06)
 
+- **Search endpoints and robots.txt:** keep sending decoy searches to engines' `/search`
+  pages over both HTTP and WebView2. These are one-at-a-time, user-like navigations, not
+  crawling, and the same as fauxx.
+- **Absolute rates:** spread decoys like a real day. Intensity is a *daily mean*, shaped by
+  a diurnal curve (lunch and evening peaks), day-to-day variation, and a few "away" blocks.
+  Built in M5a (presence model).
 - **License:** AGPL-3.0-or-later. fauxx code and data may be reused, with every reuse
   recorded in THIRD_PARTY_NOTICES.md.
 - **Browsing:** WebView2 with an isolated profile for each persona, never the user's real
@@ -55,9 +52,12 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M3: Settings UI (intensity, active hours, modules) persisted to settings.json;
   autostart toggle (Run key)
 - [x] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
-- [ ] M5: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
-  fauxx query banks; generative queries instead of fixed templates); presence model
-  (diurnal curve, day-to-day variation, away blocks); encrypted state.db (DPAPI)
+- [x] M5a: Presence model: intensity as a daily mean, shaped by a diurnal curve (weekday and
+  weekend), day-to-day variation and about 3 away blocks per day ("Taking a break" status)
+- [ ] M5b: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
+  fauxx query banks; generative queries instead of fixed templates); per-persona profile
+  and engine
+- [ ] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts
 - [ ] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
   ad pollution as page views only (module 2)
 - [ ] M7: DNS noise (module 5)

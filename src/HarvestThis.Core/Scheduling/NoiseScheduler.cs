@@ -6,6 +6,8 @@ namespace HarvestThis.Core.Scheduling;
 /// A token bucket enforces the rate. It fills only during active time, saves at most one hour of
 /// allowance, resets at the start of each active window, and so caps any clock hour at about
 /// twice the rate. Each day's window start and end are jittered so the edges vary.
+/// Within the window, a <see cref="DayPlan"/> shapes the rate: a diurnal curve, a per-day volume
+/// multiplier and a few away blocks. Intensity is the daily mean, not a flat hourly rate.
 /// The rates and caps follow fauxx's documented design.
 /// </summary>
 public sealed class NoiseScheduler
@@ -25,6 +27,7 @@ public sealed class NoiseScheduler
     private TimeSpan _endJitter;
     private DateTimeOffset _hourStart;
     private int _usedThisHour;
+    private DayPlan? _plan;
 
     public NoiseScheduler(SchedulerOptions options, TimeProvider time, Random random)
     {
@@ -93,12 +96,39 @@ public sealed class NoiseScheduler
         }
     }
 
-    public bool IsActiveTime()
+    public bool IsActiveTime() => State == ScheduleState.Active;
+
+    public ScheduleState State
     {
-        lock (_lock)
+        get
         {
-            return ActiveWindowLocked(_time.GetLocalNow()) is not null;
+            lock (_lock)
+            {
+                var now = _time.GetLocalNow();
+                return ActiveWindowLocked(now) is null ? ScheduleState.OutsideHours
+                    : _plan?.IsAway(now) == true ? ScheduleState.Away
+                    : ScheduleState.Active;
+            }
         }
+    }
+
+    /// <summary>When the current away block ends, or null if not away.</summary>
+    public DateTimeOffset? AwayUntil
+    {
+        get
+        {
+            lock (_lock)
+            {
+                var now = _time.GetLocalNow();
+                return ActiveWindowLocked(now) is null ? null : _plan?.AwayUntil(now);
+            }
+        }
+    }
+
+    /// <summary>The current day's plan (for diagnostics and tests).</summary>
+    public DayPlan? CurrentPlan
+    {
+        get { lock (_lock) { return _plan; } }
     }
 
     /// <summary>Returns true and spends one action of allowance if an action may run now.</summary>
@@ -107,7 +137,7 @@ public sealed class NoiseScheduler
         lock (_lock)
         {
             var now = _time.GetLocalNow();
-            if (!Refill(now))
+            if (!Refill(now) || _plan?.IsAway(now) == true)
             {
                 return false;
             }
@@ -157,7 +187,16 @@ public sealed class NoiseScheduler
     {
         lock (_lock)
         {
-            var perAction = TimeSpan.FromHours(1) / Rate;
+            // Pace to the *current* rate (diurnal curve, day multiplier), floored so breaks stay finite.
+            // A session cut short by an away block or the window end sees factor 0: pace neutrally then,
+            // instead of a 10x-long break that would overshoot the end of the block.
+            var factor = _plan?.Factor(_time.GetLocalNow()) ?? 1.0;
+            if (factor <= 0)
+            {
+                factor = 1.0;
+            }
+
+            var perAction = TimeSpan.FromHours(1) / (Rate * Math.Max(factor, 0.1));
             var floor = IntensityProfile.TopicSwitchPause(_intensity);
             var mean = (perAction * Math.Max(actions, 1)) - elapsed;
             var extraMean = mean - floor;
@@ -206,12 +245,43 @@ public sealed class NoiseScheduler
 
         var from = _lastRefill > w.Start ? _lastRefill : w.Start;
         _lastRefill = now;
+
+        // Coming back from a break starts with an empty bucket, so activity ramps back up instead of
+        // firing the saved allowance the moment the break ends.
+        foreach (var (awayStart, awayEnd) in _plan?.Away ?? [])
+        {
+            if (awayStart < now && awayEnd > from)
+            {
+                _tokens = 0;
+                from = awayEnd;
+            }
+        }
+
         if (now > from)
         {
-            _tokens = Math.Min(Rate, _tokens + ((now - from).TotalHours * Rate));
+            _tokens = Math.Min(Rate, _tokens + Accrued(from, now));
         }
 
         return true;
+    }
+
+    /// <summary>Allowance earned between two instants: the integral of rate × plan factor, in ≤1-minute steps.</summary>
+    private double Accrued(DateTimeOffset from, DateTimeOffset to)
+    {
+        if (_plan is null)
+        {
+            return (to - from).TotalHours * Rate;
+        }
+
+        double total = 0;
+        var step = TimeSpan.FromMinutes(1);
+        for (var t = from; t < to; t += step)
+        {
+            var slice = to - t < step ? to - t : step;
+            total += slice.TotalHours * Rate * _plan.Factor(t + (slice / 2));
+        }
+
+        return total;
     }
 
     /// <summary>
@@ -269,6 +339,17 @@ public sealed class NoiseScheduler
 
         var start = baseStart + _startJitter;
         var end = baseEnd - _endJitter - (s == e ? TimeSpan.Zero : _options.EndOfDayMargin);
+        // A plan lives for one window. Changing only the end hour trims the plan instead of re-rolling
+        // the day; a new start (new window, or once a year a DST shift of an overnight window) re-rolls it.
+        if (_plan is null || _plan.Start != start)
+        {
+            _plan = DayPlan.Create(start, end, _options.Presence, _random, _time.LocalTimeZone);
+        }
+        else if (_plan.End != end)
+        {
+            _plan = _plan.WithEnd(end);
+        }
+
         return now >= start && now < end ? (start, end) : null;
     }
 }

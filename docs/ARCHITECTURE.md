@@ -82,12 +82,36 @@ clamped at a minimum of 0.001:
 Never model sensitive attributes (race, religion, sexuality, gender identity, disability,
 politics) in rules.
 
-### Intensity
+### Intensity and presence
 
-Averages: Low 12, Medium 60, High 200, Max 500 actions/hour. An unused allowance carries
-over for at most 1 hour, and no single hour may exceed 2× the rate. A topic switch needs a
-pause of 30 s (Low/Medium), 9 s (High) or 5 s (Max). Activity happens only in active hours
-(07:00–23:00 by default), and each power or network state has its own intensity setting.
+Intensity is a **daily mean** (owner decision): Low 12, Medium 60, High 200, Max 500
+actions/hour averaged over the active window. A `DayPlan` per window shapes it:
+- **Diurnal curve:** quieter mornings, lunch and evening peaks on weekdays; a later, flatter
+  curve on weekends. Each hour's weight gets per-day jitter (±15%), so no two days match.
+  Weights follow real local time (`TimeProvider.LocalTimeZone`), so DST doesn't shift them.
+- **Day multiplier:** lognormal, mean about 1, clamped to 0.5–1.6.
+- **Away blocks ("Taking a break"):**
+  - Count is Poisson with mean 3 (0–5), only in windows of 4 h or more.
+  - Length is lognormal, median 50 min, 20–180 min.
+  - Starts lean toward lunch and dinner.
+  - On weekends there's often a lie-in of 30–120 min at the start of the day.
+- **Edge ramps:** activity ramps over 10 minutes at window and break edges, with no step. The
+  token bucket empties across a break, so activity picks up gradually afterwards.
+- **Soft ceiling:** the rate multiplier is compressed smoothly towards 1.8×, so the hard 2×
+  hourly cap rarely triggers. A flat-top at exactly 2× would be a tell.
+
+Away time and the curve are renormalized so each day's expected total equals the mean rate ×
+window length × multiplier, up to the soft ceiling. In practice the ceiling costs about 2.5% on
+average. The token bucket accrues the shaped rate. An unused allowance carries over for at most
+1 hour, and no single hour may exceed 2× the rate.
+
+A plan lives for one window. Changing only the end hour trims it and keeps the day. A new
+start re-rolls it. A per-install or per-persona chronotype (phase shift) comes with personas
+in M5b.
+
+A topic switch needs a pause of 30 s (Low/Medium), 9 s (High) or 5 s (Max). Activity happens
+only in active hours (07:00–23:00 by default), and each power or network state has its own
+intensity setting.
 
 ### Rate limits and browser page loads
 

@@ -165,7 +165,7 @@ internal sealed class TrayContext : ApplicationContext
     };
 
     private string StateText() =>
-        StatusText.State(_engine.IsPaused, _engine.IsActiveTime, _engine.EnabledSources.Count > 0) +
+        StatusText.State(_engine.IsPaused, _engine.ScheduleState, _engine.EnabledSources.Count > 0, _engine.AwayUntil) +
         (_executor.UsingPreferred && _browser is not null ? " (browser)" : " (HTTP only)");
 
     private void Warn(string message)
@@ -198,7 +198,7 @@ internal sealed class TrayContext : ApplicationContext
         _stateItem.Text = $"Status: {StateText()} · {_engine.Intensity}";
         _todayItem.Text = StatusText.TodayLine(today);
         _lastItem.Text = StatusText.LastLine(last, now);
-        _icon.Text = StatusText.Tooltip(_engine.IsPaused, _engine.IsActiveTime, _engine.Intensity, today, last, now, _engine.EnabledSources.Count > 0);
+        _icon.Text = StatusText.Tooltip(StateText(), _engine.Intensity, today, last, now);
         _activityForm?.RefreshView();
     }
 

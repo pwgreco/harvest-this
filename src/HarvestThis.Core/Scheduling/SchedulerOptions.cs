@@ -28,6 +28,9 @@ public sealed record SchedulerOptions
 
     public TimeSpan MaxIntraSessionGap { get; init; } = TimeSpan.FromSeconds(90);
 
+    /// <summary>Daily rhythm, day-to-day variation and away blocks (owner decision: spread decoys like a real day).</summary>
+    public PresenceOptions Presence { get; init; } = new();
+
     internal void Validate()
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ActiveStartHour);
@@ -36,5 +39,7 @@ public sealed record SchedulerOptions
         ArgumentOutOfRangeException.ThrowIfGreaterThan(ActiveEndHour, 23);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(EndOfDayMargin, TimeSpan.FromHours(1));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(MinIntraSessionGap, MaxIntraSessionGap);
+        ArgumentNullException.ThrowIfNull(Presence);
+        Presence.Validate();
     }
 }

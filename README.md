@@ -34,6 +34,9 @@ automatically too.
   error if there was one.
   It shows decoys only (never your own browsing), and it's kept in memory, so it's cleared
   when the app exits.
+- **Taking a break** is normal: a few times a day the app goes quiet, usually for 20 minutes
+  to 2 hours, like a person stepping away. The busiest times are lunch and evening, weekends
+  start later, and some days are busier than others.
 - **Sleeping** is normal outside active hours. Activity starts between 07:00 and 08:30
   and stops between about 22:00 and 23:00, varying each day so the pattern isn't
   machine-regular.

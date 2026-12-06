@@ -6,7 +6,7 @@ public class NoiseSchedulerTests
 {
     /// <summary>Options without daily jitter, so window edges are exact.</summary>
     private static SchedulerOptions Exact(Intensity intensity = Intensity.Medium) =>
-        new() { Intensity = intensity, MaxStartJitter = TimeSpan.Zero, MaxEndJitter = TimeSpan.Zero };
+        new() { Intensity = intensity, MaxStartJitter = TimeSpan.Zero, MaxEndJitter = TimeSpan.Zero, Presence = PresenceOptions.Off };
 
     private static NoiseScheduler Make(Microsoft.Extensions.Time.Testing.FakeTimeProvider time, Intensity intensity = Intensity.Medium) =>
         new(Exact(intensity), time, new Random(0));
@@ -45,7 +45,7 @@ public class NoiseSchedulerTests
     {
         for (var seed = 0; seed < 50; seed++)
         {
-            var options = new SchedulerOptions { ActiveStartHour = 12, ActiveEndHour = 14 };
+            var options = new SchedulerOptions { ActiveStartHour = 12, ActiveEndHour = 14, Presence = PresenceOptions.Off };
             var time = TestClock.At(12);
             var scheduler = new NoiseScheduler(options, time, new Random(seed));
             var activeMinutes = 0;
@@ -139,7 +139,7 @@ public class NoiseSchedulerTests
         for (var seed = 0; seed < 20; seed++)
         {
             var time = TestClock.At(7);
-            var scheduler = new NoiseScheduler(new SchedulerOptions(), time, new Random(seed));
+            var scheduler = new NoiseScheduler(new SchedulerOptions { Presence = PresenceOptions.Off }, time, new Random(seed));
             while (!scheduler.IsActiveTime())
             {
                 time.Advance(TimeSpan.FromMinutes(1));

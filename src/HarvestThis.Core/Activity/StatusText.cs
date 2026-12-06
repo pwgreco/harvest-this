@@ -10,15 +10,31 @@ public static class StatusText
     /// <summary>NotifyIcon tooltips are limited to 127 characters.</summary>
     public const int MaxTooltipLength = 127;
 
+    /// <summary>Status from the schedule state, e.g. "Taking a break until 14:20".</summary>
+    public static string State(bool paused, ScheduleState state, bool hasModules, DateTimeOffset? awayUntil) =>
+        paused ? "Paused"
+        : !hasModules ? "Idle (no modules enabled)"
+        : state switch
+        {
+            ScheduleState.Active => "Running",
+            ScheduleState.Away => awayUntil is { } until
+                ? string.Create(CultureInfo.InvariantCulture, $"Taking a break until {until:HH:mm}")
+                : "Taking a break",
+            _ => "Sleeping (outside active hours)",
+        };
+
     public static string State(bool paused, bool active, bool hasModules = true) =>
         paused ? "Paused"
         : !hasModules ? "Idle (no modules enabled)"
         : active ? "Running"
         : "Sleeping (outside active hours)";
 
-    public static string Tooltip(bool paused, bool active, Intensity intensity, ActivityTotals today, ActivityEntry? last, DateTimeOffset now, bool hasModules = true)
+    public static string Tooltip(bool paused, bool active, Intensity intensity, ActivityTotals today, ActivityEntry? last, DateTimeOffset now, bool hasModules = true) =>
+        Tooltip(State(paused, active, hasModules), intensity, today, last, now);
+
+    public static string Tooltip(string state, Intensity intensity, ActivityTotals today, ActivityEntry? last, DateTimeOffset now)
     {
-        var text = $"harvest-this: {State(paused, active, hasModules)}\n{intensity} · {today.Succeeded} decoys today";
+        var text = $"harvest-this: {state}\n{intensity} · {today.Succeeded} decoys today";
         if (last is not null)
         {
             text += $"\nLast: {Ago(last.At, now)}";

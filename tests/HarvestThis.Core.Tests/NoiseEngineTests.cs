@@ -47,7 +47,7 @@ public class NoiseEngineTests
         var delays = new List<TimeSpan>();
         var limiter = new RateLimiter(time);
         Rig? rig = null;
-        var options = new SchedulerOptions { Intensity = intensity, MaxStartJitter = TimeSpan.Zero, MaxEndJitter = TimeSpan.Zero };
+        var options = new SchedulerOptions { Intensity = intensity, MaxStartJitter = TimeSpan.Zero, MaxEndJitter = TimeSpan.Zero, Presence = PresenceOptions.Off };
         var engine = new NoiseEngine(
             [source],
             new SafetyFilter(["casino"]),
