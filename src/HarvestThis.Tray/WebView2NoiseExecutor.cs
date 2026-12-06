@@ -48,6 +48,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     private readonly SafetyFilter _safety;
     private readonly INavigationGate _navigationGate;
     private readonly CrawlList _crawl;
+    private readonly PageDependencies? _dependencies;
     private readonly Random _random = new(); // Tray-side; only used on the UI thread
     private readonly Dictionary<string, (CoreWebView2Controller Controller, DateTimeOffset LastUsed)> _controllers = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -65,8 +66,10 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     /// <param name="host">A control on the UI thread whose window handle parents the browsers.</param>
     /// <param name="navigationGate">Rate limits every extra page a decoy opens (result clicks, followed links).</param>
     /// <param name="crawl">The curated sites a result click may land on.</param>
-    public WebView2NoiseExecutor(Control host, string userDataFolder, SafetyFilter safety, INavigationGate navigationGate, CrawlList crawl)
+    /// <param name="dependencies">Learns which hosts each decoy page loads, for DNS noise. Null: not recorded.</param>
+    public WebView2NoiseExecutor(Control host, string userDataFolder, SafetyFilter safety, INavigationGate navigationGate, CrawlList crawl, PageDependencies? dependencies = null)
     {
+        _dependencies = dependencies;
         _host = host;
         _userDataFolder = userDataFolder;
         _safety = safety;
@@ -223,6 +226,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
 
             _expectedSite = final;
             await DwellAsync(web, action.Dwell ?? TimeSpan.FromSeconds(5), cancellationToken);
+            await RecordDependenciesAsync(web, final, action.Target);
             var followed = await FollowLinksAsync(web, action, final, cancellationToken);
             return followed.Count == 0 ? verdict : verdict with { FollowedPages = followed };
         }
@@ -314,6 +318,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
             current = landed;
             _expectedSite = landed;
             await DwellAsync(web, FollowDwell(), cancellationToken);
+            await RecordDependenciesAsync(web, landed, null);
         }
 
         return followed;
@@ -426,6 +431,23 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
 
     /// <summary>Time on a followed page: median about 20 s, between 8 s and 60 s.</summary>
     private TimeSpan FollowDwell() => DwellTime.Sample(_random, 20, 8, 60);
+
+    /// <summary>Remembers which hosts this decoy page loaded, so DNS noise can replay them (decoy pages only).</summary>
+    /// <param name="requested">The address asked for, if a redirect may have changed the host: DNS noise looks up the listed name.</param>
+    private async Task RecordDependenciesAsync(CoreWebView2 web, Uri page, Uri? requested)
+    {
+        if (_dependencies is null)
+        {
+            return;
+        }
+
+        var hosts = PageDependencies.ParseHosts(await RunScriptAsync(web, PageDependencies.ResourceHostsScript));
+        _dependencies.Record(page.Host, hosts);
+        if (requested is not null && !string.Equals(requested.Host, page.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            _dependencies.Record(requested.Host, hosts.Prepend(page.Host)); // rei.com loads www.rei.com first
+        }
+    }
 
     private static async Task<string?> RunScriptAsync(CoreWebView2 web, string script)
     {

@@ -4,6 +4,9 @@ public enum NoiseKind
 {
     Search,
     Visit,
+
+    /// <summary>A burst of DNS lookups shaped like a page load (module 5). No connection is made to the site.</summary>
+    Dns,
 }
 
 /// <summary>One decoy action. Immutable; produced by an <see cref="Sources.INoiseSource"/>.</summary>

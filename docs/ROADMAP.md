@@ -14,6 +14,15 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   2. Widen the allow-list with a safety-filtered Tranco top-sites list. This also enables
      popularity weighting, as fauxx does.
   3. Allow news sites back, opening the listed page only and following no links.
+- **How far should DNS noise go? (raised in M7)** Decoy lookups use the system resolver and
+  never connect afterwards. An ISP that sees both DNS and traffic flows could notice names that
+  are resolved but never followed by a TLS connection. And if the user's Edge uses Secure DNS
+  (DoH), the only plain browser-like lookups on the wire would be the decoys. The options are:
+  1. Keep it as is: cheap, and it fills resolver logs that see DNS only (many ISPs).
+  2. Tie each lookup burst to a real decoy visit to the same site, so lookups are followed by
+     connections. This makes DNS noise part of browsing, not a separate module.
+  3. Detect Secure DNS and send the noise to the same DoH resolver, or skip DNS noise when it's on.
+  Today it's on by default for new installs.
 
 ## Decisions (2026-12-06)
 
@@ -69,7 +78,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts
 - [x] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
   ad pollution as page views only (module 2)
-- [ ] M7: DNS noise (module 5)
+- [x] M7: DNS noise (module 5)
 - [ ] M8: Targeting layers 1–2 (self-report, ad-profile import), app signals (module 6),
   effect measurement (compare imported ad profiles over time)
 - [ ] M9: Power and metered-network awareness; winget manifest; code signing

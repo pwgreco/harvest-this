@@ -88,12 +88,32 @@ public sealed class SafetyFilter
     /// reserved addresses, any IPv6 literal (decoys only ever visit names), and any host with
     /// "health" in its name.
     /// </summary>
+    private static readonly string[] PrivateSuffixes =
+    [
+        ".local", ".localhost", ".internal", ".lan", ".home", ".home.arpa", ".localdomain", ".corp",
+        ".intranet", ".private", ".test", ".invalid", ".example",
+    ];
+
     public bool IsAllowedHost(string host)
     {
         ArgumentNullException.ThrowIfNull(host);
         var h = host.Trim().TrimEnd('.').ToLowerInvariant();
         if (h.Length == 0 || h == "localhost" || h.Contains("health", StringComparison.Ordinal)
             || h.StartsWith('[') || h.Contains(':', StringComparison.Ordinal) || h.StartsWith("0.", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // Public names only: a single label gets the machine's DNS suffix appended (leaking the
+        // home or work domain), and private suffixes name local devices and intranets.
+        // (Dotted IPv4 addresses skip this check; the address patterns below judge them.)
+        var tld = h[(h.LastIndexOf('.') + 1)..];
+        var isIPv4 = h.Split('.') is { Length: 4 } parts && parts.All(p => p.Length is > 0 and <= 3 && p.All(char.IsAsciiDigit));
+        if (_hostPatterns.Length > 0 // the built-in lists are loaded (custom-term filters skip host lists)
+            && !isIPv4
+            && (!h.Contains('.', StringComparison.Ordinal)
+                || (!tld.All(char.IsAsciiLetter) && !tld.StartsWith("xn--", StringComparison.Ordinal))
+                || PrivateSuffixes.Any(x => h.EndsWith(x, StringComparison.Ordinal))))
         {
             return false;
         }

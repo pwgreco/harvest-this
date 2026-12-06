@@ -57,6 +57,12 @@ public class SafetyFilterTests
     [InlineData("www.ssa.gov")]
     [InlineData("www.ancestry.com")]
     [InlineData("www.washingtonpost.com")]
+    [InlineData("router")]
+    [InlineData("nas.local")]
+    [InlineData("x.internal")]
+    [InlineData("printer.home.arpa")]
+    [InlineData("files.corp")]
+    [InlineData("host.123")]
     public void Blocks_sensitive_and_private_hosts(string host)
     {
         var filter = new SafetyFilter();

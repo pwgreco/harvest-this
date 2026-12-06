@@ -48,6 +48,32 @@ public sealed class RecentVisits(int capacity = RecentVisits.DefaultCapacity)
 }
 
 /// <summary>
+/// A persona's favourite sites, derived from its id alone so every source agrees on them:
+/// <see cref="PersonaHabits.FavoriteCount"/> sites drawn from the crawl list's pages in its
+/// interest categories.
+/// </summary>
+public static class FavoriteSites
+{
+    public static Dictionary<Category, List<string>> Compute(Persona persona, CrawlList crawl, PersonaHabits habits)
+    {
+        ArgumentNullException.ThrowIfNull(persona);
+        ArgumentNullException.ThrowIfNull(crawl);
+        ArgumentNullException.ThrowIfNull(habits);
+        var random = new Random(StableHash.Of("favorites|" + persona.Id));
+        return persona.Interests
+            .SelectMany(c => crawl.For(c).Select(u => (Category: c, Site: CrawlList.SiteOf(u.Host))))
+            .Distinct()
+            .OrderBy(x => x.Category)
+            .ThenBy(x => x.Site, StringComparer.Ordinal)
+            .ToList()
+            .OrderBy(_ => random.Next())
+            .Take(habits.FavoriteCount)
+            .GroupBy(x => x.Category)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Site).ToList());
+    }
+}
+
+/// <summary>
 /// Visits pages from the curated <see cref="CrawlList"/>, aimed by the targeting weights, in the
 /// persona's isolated browser profile. One action is one landing page.
 /// <list type="bullet">
@@ -150,18 +176,7 @@ public sealed class SiteVisitNoiseSource : INoiseSource
 
         if (_favoritesPersona != persona.Id)
         {
-            var random = new Random(StableHash.Of("favorites|" + persona.Id));
-            var sites = persona.Interests
-                .SelectMany(c => _crawl.For(c).Select(u => (Category: c, Site: CrawlList.SiteOf(u.Host))))
-                .Distinct()
-                .OrderBy(x => x.Category)
-                .ThenBy(x => x.Site, StringComparer.Ordinal)
-                .ToList();
-            _favorites = sites
-                .OrderBy(_ => random.Next())
-                .Take(habits.FavoriteCount)
-                .GroupBy(x => x.Category)
-                .ToDictionary(g => g.Key, g => g.Select(x => x.Site).ToList());
+            _favorites = FavoriteSites.Compute(persona, _crawl, habits);
             _favoritesPersona = persona.Id;
         }
 

@@ -56,13 +56,14 @@ internal sealed class TrayContext : ApplicationContext
         var safety = new SafetyFilter();
         var rateLimiter = new RateLimiter(time);
         var crawl = new CrawlList(safety);
+        var dependencies = new PageDependencies(); // memory only: hosts decoy pages loaded, for DNS noise
 
         // Decoys run in hidden WebView2 profiles when the runtime is installed, else over plain HTTP.
         var edgeVersion = WebView2NoiseExecutor.InstalledVersion();
         var http = new HttpNoiseExecutor(_http, BrowserIdentity.ForHost(time, CultureInfo.CurrentUICulture, edgeVersion));
         if (edgeVersion is not null)
         {
-            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety, rateLimiter, crawl);
+            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety, rateLimiter, crawl, dependencies);
             _browser.Diagnostic += message => _log?.RecordFault(new InvalidOperationException(message));
         }
         else
@@ -99,6 +100,7 @@ internal sealed class TrayContext : ApplicationContext
         SafeState(s => s.SavePersona(_personas.Current));
         _personas.Rotated += _ => SafeState(s => s.SavePersona(_personas.Current)); // save Current: events can arrive out of order
         var targeting = new TargetingEngine(_personas, time);
+        var recent = new RecentVisits(); // shared, so browse and ads don't open the same page minutes apart
         if (edgeVersion is not null)
         {
             // Retired personas' browser profiles (cookies, storage) are deleted; only the current one is kept.
@@ -107,6 +109,7 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         _executor = new ExecutorRouter(_browser ?? (INoiseExecutor)http, http, () => _browser is not null);
+        var dns = new DnsNoiseExecutor(dependencies, safety, new Random()); // own Random: runs on the engine thread
         _executor.PreferredFailed += ex => _log?.RecordFault(new InvalidOperationException($"Browser decoy failed, used HTTP instead: {ex.Message}", ex));
         _engine = new NoiseEngine(
             sources:
@@ -116,14 +119,15 @@ internal sealed class TrayContext : ApplicationContext
                     new Random(StableHash.Of(Environment.MachineName + "|" + Environment.UserName)),
                     targeting,
                     new QueryBank(safety)),
-                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.CookieSaturation),
-                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.AdPollution),
+                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.CookieSaturation, recent),
+                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.AdPollution, recent),
+                new DnsNoiseSource(targeting, crawl, dependencies, recent),
             ],
             safety: safety,
             // The scheduler gets its own Random: the UI thread can reach it via the Intensity setter.
             scheduler: new NoiseScheduler(new SchedulerOptions(), time, new Random()),
             rateLimiter: rateLimiter,
-            executor: _executor,
+            executor: new KindRouter(dns, _executor),
             time: time,
             random: random);
 
