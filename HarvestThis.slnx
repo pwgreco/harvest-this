@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HarvestThis.Core/HarvestThis.Core.csproj" />
+    <Project Path="src/HarvestThis.Tray/HarvestThis.Tray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HarvestThis.Core.Tests/HarvestThis.Core.Tests.csproj" />
+  </Folder>
+</Solution>

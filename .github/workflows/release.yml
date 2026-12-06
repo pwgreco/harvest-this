@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write      # create the GitHub Release
+  id-token: write      # build-provenance attestation
+  attestations: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Publish
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dotnet publish src/HarvestThis.Tray -c Release -r win-x64 --self-contained \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:Version="$version" -p:DebugType=none \
+            -o out/harvest-this
+          cp LICENSE THIRD_PARTY_NOTICES.md README.md out/harvest-this/
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $zip = "harvest-this-$env:GITHUB_REF_NAME-win-x64.zip"
+          Compress-Archive -Path out/harvest-this/* -DestinationPath $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip" | Out-File -Encoding ascii "$zip.sha256"
+          "ZIP=$zip" | Out-File -Append $env:GITHUB_ENV
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ env.ZIP }}
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
+            --title "$GITHUB_REF_NAME" --generate-notes \
+            --notes "Unsigned build: Windows SmartScreen will warn on first run. Verify with the .sha256 file or 'gh attestation verify $ZIP --repo $GITHUB_REPOSITORY'. Source for this release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME"

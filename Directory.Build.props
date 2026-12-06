@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Lets the net10.0-windows Tray project restore/build from Linux/WSL. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WSL often lacks libicu; Core does not need culture-specific behavior. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Under invariant globalization the SDK flags satellite-resource locales in test packages; harmless. -->
+    <NoWarn>$(NoWarn);NETSDK1188</NoWarn>
+    <Copyright>harvest-this contributors. Licensed under AGPL-3.0-or-later.</Copyright>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+  </PropertyGroup>
+</Project>
