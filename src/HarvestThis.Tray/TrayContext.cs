@@ -6,6 +6,7 @@ using HarvestThis.Core.Safety;
 using HarvestThis.Core.Scheduling;
 using HarvestThis.Core.Settings;
 using HarvestThis.Core.Sources;
+using HarvestThis.Core.State;
 using HarvestThis.Core.Targeting;
 
 namespace HarvestThis.Tray;
@@ -19,6 +20,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem _lastItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _personaItem = new() { Enabled = false };
     private readonly PersonaRotation _personas;
+    private readonly StateStore? _state;
     private readonly ToolStripMenuItem _pauseItem;
     private readonly ToolStripMenuItem _intensityMenu;
     private readonly NoiseEngine _engine;
@@ -66,10 +68,41 @@ internal sealed class TrayContext : ApplicationContext
             _startupWarnings.Add(RuntimeMissingWarning);
         }
 
-        // Layer 0 (popularity) x layer 3 (persona) aim the search source. Personas live in memory
-        // until the encrypted state.db lands (M5c), so for now a restart starts a new persona.
-        _personas = new PersonaRotation(new PersonaGenerator(), time, new Random());
+        // Encrypted state.db (DPAPI-wrapped key): personas and the decoy activity log survive restarts.
+        StateOpenResult opened;
+        try
+        {
+            opened = StateStore.Open(StateStore.DefaultPath(), new DpapiKeyProtector());
+        }
+#pragma warning disable CA1031 // Open never throws by contract; this is belt and braces so startup can't fail on state.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            opened = new StateOpenResult(null, StateOpenStatus.Unavailable, ex.Message);
+        }
+
+        _state = opened.Store;
+        switch (opened.Status)
+        {
+            case StateOpenStatus.Reset:
+                _startupWarnings.Add("Saved state couldn't be read and was set aside (state.db.bad). Starting with a new persona.");
+                break;
+            case StateOpenStatus.Unavailable:
+                _startupWarnings.Add("Couldn't open the saved state, so personas and history won't be kept this session.");
+                break;
+        }
+
+        // Layer 0 (popularity) x layer 3 (persona) aim the search source.
+        _personas = new PersonaRotation(new PersonaGenerator(), time, new Random(), SafeState(s => s.LoadPersonas() is [var newest, ..] ? newest : null));
+        SafeState(s => s.SavePersona(_personas.Current));
+        _personas.Rotated += _ => SafeState(s => s.SavePersona(_personas.Current)); // save Current: events can arrive out of order
         var targeting = new TargetingEngine(_personas, time);
+        if (edgeVersion is not null)
+        {
+            // Retired personas' browser profiles (cookies, storage) are deleted; only the current one is kept.
+            var keep = BrowserProfiles.NameFor(_personas.Current.Id);
+            _ = Task.Run(() => WebView2NoiseExecutor.DeleteRetiredProfiles(WebView2NoiseExecutor.DefaultUserDataFolder(), keep));
+        }
 
         _executor = new ExecutorRouter(_browser ?? (INoiseExecutor)http, http, () => _browser is not null);
         _executor.PreferredFailed += ex => _log?.RecordFault(new InvalidOperationException($"Browser decoy failed, used HTTP instead: {ex.Message}", ex));
@@ -105,6 +138,18 @@ internal sealed class TrayContext : ApplicationContext
         TryApply(_settings, applyAutostart: !loaded.IsFallback);
 
         _log = new ActivityLog(time);
+        SafeState(s =>
+        {
+            var now = time.GetLocalNow();
+            s.PruneActivity(now);
+
+            // All of today's entries (for the totals), or the most recent ones if today has fewer.
+            var today = s.LoadActivity(new DateTimeOffset(now.Date, now.Offset), StateStore.MaxActivityRows);
+            _log.Restore(today.Count >= ActivityLog.DefaultCapacity
+                ? today
+                : s.LoadActivity(now - StateStore.ActivityRetention, ActivityLog.DefaultCapacity));
+        });
+        _log.Recorded += entry => SafeState(s => s.AppendActivity(entry));
         _log.Attach(_engine);
         _log.Changed += QueueRefresh;
 
@@ -333,8 +378,36 @@ internal sealed class TrayContext : ApplicationContext
             _cts.Dispose();
             _http.Dispose();
             _browserHost.Dispose();
+            _state?.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    // State is best-effort: a failed read or write must never stop decoys or the tray.
+    private void SafeState(Action<StateStore> action) => SafeState<object?>(s =>
+    {
+        action(s);
+        return null;
+    });
+
+    private T? SafeState<T>(Func<StateStore, T> func)
+    {
+        if (_state is null)
+        {
+            return default;
+        }
+
+        try
+        {
+            return func(_state);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or ObjectDisposedException
+            or System.Security.Cryptography.CryptographicException or InvalidOperationException
+            or System.Text.Json.JsonException or ArgumentException)
+        {
+            _log?.RecordFault(new InvalidOperationException("Saving state failed: " + ex.Message, ex));
+            return default;
+        }
     }
 }

@@ -57,7 +57,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M5b: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
   fauxx query banks; generative queries instead of fixed templates); per-persona profile
   and engine
-- [ ] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts
+- [x] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts
 - [ ] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
   ad pollution as page views only (module 2)
 - [ ] M7: DNS noise (module 5)

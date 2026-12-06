@@ -30,6 +30,7 @@ jobs:
             -p:Version="$version" -p:DebugType=none \
             -o out/harvest-this
           cp LICENSE THIRD_PARTY_NOTICES.md README.md out/harvest-this/
+          cp -r licenses out/harvest-this/
 
       - name: Package
         shell: pwsh

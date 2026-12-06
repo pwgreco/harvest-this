@@ -66,6 +66,49 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
         }
     }
 
+    /// <summary>
+    /// Deletes decoy browser profiles (folders named <c>decoy-*</c> in the user data folder) other than
+    /// <paramref name="keep"/>, so retired personas' cookies and storage don't pile up. Call before
+    /// the browser starts. Never touches anything without the decoy prefix; failures are ignored.
+    /// </summary>
+    public static void DeleteRetiredProfiles(string userDataFolder, string keep)
+    {
+        // Only ever an absolute folder of ours (an empty LocalApplicationData would make it relative).
+        if (!Path.IsPathFullyQualified(userDataFolder) || !userDataFolder.Contains("harvest-this", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var profiles = Path.Combine(userDataFolder, "EBWebView");
+        List<string> dirs;
+        try
+        {
+            dirs = Directory.Exists(profiles) ? [.. Directory.EnumerateDirectories(profiles, "decoy-*")] : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        foreach (var dir in dirs)
+        {
+            try
+            {
+                if (string.Equals(Path.GetFileName(dir), keep, StringComparison.OrdinalIgnoreCase)
+                    || new DirectoryInfo(dir).Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    continue; // the live profile, or a link we didn't make
+                }
+
+                Directory.Delete(dir, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // In use or locked: try again next start.
+            }
+        }
+    }
+
     public static string DefaultUserDataFolder() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "harvest-this", "webview2");
 

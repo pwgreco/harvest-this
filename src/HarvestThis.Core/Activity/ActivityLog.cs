@@ -19,8 +19,9 @@ public sealed record ActivityTotals(int Succeeded, int Throttled, int Blocked, i
 
 /// <summary>
 /// In-memory record of recent decoy actions and today's totals, so the user can see the app
-/// working. It holds decoy actions only, never the user's real activity (guardrail 6). It is not
-/// written to disk: per the storage decision, a persisted action log must be encrypted (state.db, M5).
+/// working. It holds decoy actions only, never the user's real activity (guardrail 6). It doesn't
+/// touch disk itself: the Tray saves each <see cref="Recorded"/> entry to the encrypted state.db
+/// and calls <see cref="Restore"/> at startup.
 /// Thread-safe. The engine writes from a background thread and the UI reads snapshots.
 /// </summary>
 public sealed class ActivityLog
@@ -48,6 +49,9 @@ public sealed class ActivityLog
     /// <summary>Raised after every change. May fire on any thread; UI code must marshal. Handler exceptions are swallowed.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised with each new entry (for persistence). Same threading rules as <see cref="Changed"/>.</summary>
+    public event Action<ActivityEntry>? Recorded;
+
     /// <summary>Increments on every change, so readers can skip work when nothing changed.</summary>
     public long Version => Interlocked.Read(ref _version);
 
@@ -60,27 +64,60 @@ public sealed class ActivityLog
 
     public void Record(NoiseAction action, ExecutionOutcome outcome)
     {
+        ArgumentNullException.ThrowIfNull(action);
+        var entry = new ActivityEntry(_time.GetLocalNow(), action.SourceName, action.Kind, action.Query, action.Target.Host, outcome);
         lock (_lock)
         {
             RollDayLocked();
-            _recent.AddFirst(new ActivityEntry(
-                _time.GetLocalNow(), action.SourceName, action.Kind, action.Query, action.Target.Host, outcome));
-            if (_recent.Count > _capacity)
-            {
-                _recent.RemoveLast();
-            }
+            AddLocked(entry);
+        }
 
-            switch (outcome)
+        Interlocked.Increment(ref _version);
+        Raise(Recorded, entry);
+        RaiseChanged();
+    }
+
+    /// <summary>
+    /// Loads entries saved by an earlier run (any order); call it before recording starts. Pass all
+    /// of today's entries for correct totals: only the newest <c>capacity</c> stay listed. Today's entries count towards today's
+    /// totals. Doesn't raise <see cref="Recorded"/>, so they aren't saved twice.
+    /// </summary>
+    public void Restore(IEnumerable<ActivityEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        lock (_lock)
+        {
+            RollDayLocked();
+            foreach (var entry in entries.OrderBy(e => e.At))
             {
-                case ExecutionOutcome.Success: _succeeded++; break;
-                case ExecutionOutcome.Throttled: _throttled++; break;
-                case ExecutionOutcome.Blocked: _blocked++; break;
-                default: _failed++; break;
+                AddLocked(entry);
             }
         }
 
         Interlocked.Increment(ref _version);
         RaiseChanged();
+    }
+
+    private void AddLocked(ActivityEntry entry)
+    {
+        _recent.AddFirst(entry);
+        if (_recent.Count > _capacity)
+        {
+            _recent.RemoveLast();
+        }
+
+        if (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(entry.At, _time.LocalTimeZone).DateTime) != _day)
+        {
+            return; // an older day: listed, but not in today's totals
+        }
+
+        switch (entry.Outcome)
+        {
+            case ExecutionOutcome.Success: _succeeded++; break;
+            case ExecutionOutcome.Throttled: _throttled++; break;
+            case ExecutionOutcome.Blocked: _blocked++; break;
+            default: _failed++; break;
+        }
     }
 
     /// <summary>Records an unexpected engine error, as its type and message only.</summary>
@@ -130,6 +167,22 @@ public sealed class ActivityLog
         }
     }
 
+    private static void Raise(Action<ActivityEntry>? handlers, ActivityEntry entry)
+    {
+        foreach (var handler in handlers?.GetInvocationList().Cast<Action<ActivityEntry>>() ?? [])
+        {
+            try
+            {
+                handler(entry);
+            }
+#pragma warning disable CA1031 // A failing save must not break the engine thread.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+            }
+        }
+    }
+
     private void RaiseChanged()
     {
         if (Changed is not { } handlers)
@@ -151,7 +204,7 @@ public sealed class ActivityLog
         }
     }
 
-    private DateOnly TodayDate() => DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+    private DateOnly TodayDate() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone).DateTime);
 
     private void RollDayLocked()
     {

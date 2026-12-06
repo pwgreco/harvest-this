@@ -8,5 +8,6 @@ dotnet publish src/HarvestThis.Tray -c Release -r win-x64 --self-contained \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
   -o artifacts/publish/win-x64
 cp LICENSE THIRD_PARTY_NOTICES.md artifacts/publish/win-x64/
+cp -r licenses artifacts/publish/win-x64/
 echo "Output: artifacts/publish/win-x64/HarvestThis.exe"
 echo "Run from WSL:  explorer.exe \"\$(wslpath -w artifacts/publish/win-x64)\""

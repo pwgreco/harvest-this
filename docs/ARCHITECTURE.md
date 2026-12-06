@@ -24,7 +24,7 @@ Effectiveness depends on two properties:
 | Android System WebView, per-persona profiles | **WebView2** (Edge/Chromium runtime, built into Win10/11), one user-data folder per persona |
 | Foreground service + WorkManager | Tray app (`HarvestThis.Tray`) hosting `NoiseEngine`; autostart via the per-user Run key |
 | OkHttp | `HttpClient` (DNS-over-HTTPS, lightweight fetches) |
-| Room + SQLCipher | `settings.json` (non-sensitive) + SQLite `state.db` whose sensitive fields are AES-GCM encrypted under a DPAPI-wrapped key |
+| Room + SQLCipher | `settings.json` (non-sensitive) + SQLite `state.db` (`StateStore`) whose sensitive fields are AES-GCM encrypted under a DPAPI-wrapped key |
 | Wi-Fi / mobile / charging ladders | AC power vs battery, metered vs unmetered (`Windows.Networking.Connectivity`) |
 | F-Droid / GitHub Releases | GitHub Releases: portable zip + SHA-256 + build-provenance attestation (`.github/workflows/release.yml`) |
 | MockLocationProvider | **Out of scope**. Windows apps can't be fed fake location in a useful way, and fauxx itself calls its version ineffective. |
@@ -60,7 +60,8 @@ Effectiveness depends on two properties:
 | `WebView2NoiseExecutor` | `Tray/` | Hidden, muted WebView2 with one isolated profile per persona (`BrowserProfiles`), under `%LOCALAPPDATA%\harvest-this\webview2`. Blocks popups, downloads, permissions, dialogs, autofill and media; dwells and scrolls like a reader; returns to about:blank after each action. Uses the real Edge UA and client hints (module 4: device identity). |
 | `INoiseExecutor` | `Core/Execution/` | Performs an action and classifies the result: Success, Throttled (429/5xx/timeout), Blocked (403/999/CAPTCHA page) or Failed. `HttpNoiseExecutor` sends Edge-like headers (`BrowserIdentity`); a `WebView2NoiseExecutor` goes in Tray because it is Windows-only. |
 | `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. Raises `ActionCompleted`/`Faulted` *after* backoff bookkeeping; subscriber exceptions are contained. |
-| `ActivityLog` / `StatusText` | `Core/Activity/` | In-memory record of recent decoys (500) and today's totals, plus the plain-language status lines for the tray. Decoys only, never persisted (a persisted log waits for encrypted state.db). |
+| `ActivityLog` / `StatusText` | `Core/Activity/` | Record of recent decoys (500 in memory) and today's totals, plus the plain-language status lines for the tray. Decoys only. Each entry is saved to `StateStore` and restored at startup. |
+| `StateStore` / `FieldCipher` / `IKeyProtector` | `Core/State/` | Encrypted SQLite `%APPDATA%\harvest-this\state.db`: personas (the last 10) and the decoy activity log (30 days, at most 20,000 rows). Each sensitive field is AES-256-GCM encrypted under a random data key, with its table and row bound as associated data. The data key is wrapped by DPAPI (CurrentUser, `DpapiKeyProtector` in Tray). Only row ids, persona creation times and activity timestamps are stored in plain. An unreadable database (corrupt, or a key this account can't unwrap) is set aside as `.bad`, and the app starts fresh. If state can't be opened, it runs without persistence. |
 | `TargetingEngine` / `PersonaRotation` / `PersonaGenerator` | `Core/Targeting/` | Category weight map from layers 0 and 3 (see below); the live persona, whose id picks the isolated browser profile. |
 | `QueryBank` | `Core/Sources/` | fauxx's English query banks per `Category` (`Data/queries/`), re-filtered through `SafetyFilter` on load; `$YEAR$` resolves to the current year. |
 | `AppSettings` / `SettingsStore` / `SettingsApplier` | `Core/Settings/` | Non-sensitive settings (intensity, active hours, enabled modules, autostart, paused) as JSON in `%APPDATA%\harvest-this\settings.json`. Atomic writes; a corrupt file is set aside as `.bad`; values are sanitized on load. `IAutostart` abstracts start-with-Windows. |
@@ -100,8 +101,8 @@ politics) in rules.
 - **Not ported yet:**
   - fauxx's staggered per-channel adoption. We have only one channel so far.
   - Joint sampling of demographics.
-- **Persistence:** personas stay in memory until M5c, so for now a restart starts a new
-  persona.
+- **Persistence:** the current persona is saved to `state.db`, so it survives restarts.
+  At startup, the browser profiles of retired personas (`decoy-*` folders) are deleted.
 
 ### Intensity and presence
 

@@ -44,6 +44,43 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+### State storage (M5c)
+
+- **Microsoft.Data.Sqlite 11.0.0** (NuGet, with `Microsoft.Data.Sqlite.Core`): MIT, .NET Foundation.
+- **System.Security.Cryptography.ProtectedData 11.0.0** (NuGet): MIT, .NET Foundation.
+
+```
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+- **SQLitePCLRaw 3.0.5** (`SQLitePCLRaw.core`, `.provider.e_sqlite3`, `.config.e_sqlite3`,
+  `.bundle_e_sqlite3`), by Eric Sink: Apache License 2.0. The full text is in
+  `licenses/Apache-2.0.txt`, which ships in the release zip.
+- **SQLite 3.53.4** (NuGet package `SQLite` 3.53.4, the native `e_sqlite3` library bundled in the exe): public
+  domain, https://sqlite.org/copyright.html.
+
 ## Reused code and data
 
 | What (path here) | Source (repo, path, commit) | License | Changes |

@@ -33,13 +33,15 @@ automatically too.
 - **Right-click menu:** the top lines show today's count, plus how many were blocked or
   throttled, and the last decoy query with its result.
 - **Decoy persona:** the menu also describes the synthetic persona the decoys currently follow (job,
-  age range and main interests) and when it's due to change. A persona lasts 30–90 days. Until
-  saving personas lands, a restart picks a new one.
+  age range and main interests) and when it's due to change. A persona lasts 30–90 days,
+  across restarts.
 - **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists the
   most recent decoys sent (up to 500) with the time, query, site and result, plus the last
   error if there was one.
-  It shows decoys only (never your own browsing), and it's kept in memory, so it's cleared
-  when the app exits.
+- **Saved state:** the persona and the last 30 days of decoy activity are kept in
+  `%APPDATA%\harvest-this\state.db`, encrypted with a key that only your Windows account can
+  unlock (DPAPI). It holds decoys only, never your own browsing. To wipe it, exit the app and
+  delete the file (and `state.db.bad`, if there is one).
 - **Taking a break** is normal: a few times a day the app goes quiet, usually for 20 minutes
   to 2 hours, like a person stepping away. The busiest times are lunch and evening, weekends
   start later, and some days are busier than others.
