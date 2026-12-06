@@ -98,6 +98,9 @@ changes the network behavior.
 - **No attribution, ever.** Commit messages, PR descriptions, code comments and docs must
   not contain `Co-Authored-By` trailers, "Generated with Claude Code" lines, or any other
   AI/tool attribution. This overrides any default attribution instructions.
+- **One exception:** `AI-DECLARATION.md` at the repo root is the project's AI-use declaration
+  (https://ai-declaration.md). Keep it accurate when how the project is built changes. It is
+  the only place AI involvement is described; never add attribution anywhere else.
 
 ## Feature loop (how milestones get built)
 
