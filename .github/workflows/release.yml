@@ -48,6 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
+          prerelease=()
+          [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=(--prerelease)  # e.g. v0.1.0-alpha.1
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" "${prerelease[@]}" \
             --title "$GITHUB_REF_NAME" --generate-notes \
             --notes "Unsigned build: Windows SmartScreen will warn on first run. Verify with the .sha256 file or 'gh attestation verify $ZIP --repo $GITHUB_REPOSITORY'. Source for this release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME"
