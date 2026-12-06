@@ -340,8 +340,12 @@ public sealed class StateStore : IDisposable
             json = command.ExecuteScalar() is byte[] data ? TryDecrypt(data, "self_report.data:1") : null;
         }
 
-        return json is null ? null : TryParse(json, j => JsonSerializer.Deserialize<SelfReportRecord>(j, Json)?.ToSelfReport());
+        return json is null ? null : ParseSelfReport(json);
     }
+
+    /// <summary>Decrypted self-report JSON to a sanitized report; older rows without newer fields still load.</summary>
+    internal static SelfReport? ParseSelfReport(string json) =>
+        TryParse(json, j => JsonSerializer.Deserialize<SelfReportRecord>(j, Json)?.ToSelfReport());
 
     /// <summary>
     /// Adds an imported ad profile, then prunes to what <see cref="AdProfileHistory.Keep"/> keeps
@@ -546,13 +550,14 @@ public sealed class StateStore : IDisposable
             DateTimeOffset.FromUnixTimeMilliseconds(At).ToOffset(TimeSpan.FromMinutes(OffsetMinutes)), Source, Kind, Query, Host, Outcome);
     }
 
-    private sealed record SelfReportRecord(string? AgeRange, string? Profession, string? Region, IReadOnlyList<string> Interests)
+    private sealed record SelfReportRecord(string? AgeRange, string? Profession, string? Region, IReadOnlyList<string> Interests, string? Gender = null)
     {
-        public static SelfReportRecord From(SelfReport r) => new(r.AgeRange, r.Profession, r.Region, [.. r.Interests.Select(c => c.DataName())]);
+        public static SelfReportRecord From(SelfReport r) => new(r.AgeRange, r.Profession, r.Region, [.. r.Interests.Select(c => c.DataName())], r.Gender);
 
         public SelfReport ToSelfReport() => new SelfReport(
             AgeRange, Profession, Region,
-            [.. (Interests ?? []).Select(n => Categories.TryParseDataName(n, out var c) ? (Category?)c : null).OfType<Category>()]).Sanitized();
+            [.. (Interests ?? []).Select(n => Categories.TryParseDataName(n, out var c) ? (Category?)c : null).OfType<Category>()],
+            Gender).Sanitized();
     }
 
     private sealed record AdSnapshotRecord(long At, string Platform, IReadOnlyList<string> Labels, IReadOnlyList<string> Categories)

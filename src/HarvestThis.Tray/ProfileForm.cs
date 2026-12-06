@@ -20,6 +20,7 @@ internal sealed class ProfileForm : Form
     private readonly ComboBox _age = Combo();
     private readonly ComboBox _work = Combo();
     private readonly ComboBox _region = Combo();
+    private readonly ComboBox _gender = Combo();
     private readonly CheckedListBox _interests = new() { Height = 220, Width = 320, CheckOnClick = true, MultiColumn = true, ColumnWidth = 155 };
     private readonly ComboBox _platform = Combo();
     private readonly TextBox _paste = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Width = 420, Height = 110, AcceptsReturn = true };
@@ -50,6 +51,7 @@ internal sealed class ProfileForm : Form
         Fill(_age, SelfReport.AgeRanges, ProfileText.Age);
         Fill(_work, SelfReport.Professions, ProfileText.Profession);
         Fill(_region, SelfReport.Regions, ProfileText.Region);
+        Fill(_gender, SelfReport.Genders, ProfileText.Gender);
         foreach (var category in Categories.All)
         {
             _interests.Items.Add(new Choice<Category>(category, ProfileText.Category(category)));
@@ -81,6 +83,7 @@ internal sealed class ProfileForm : Form
         Row("Age", _age);
         Row("Work", _work);
         Row("Region", _region);
+        Row("Gender", _gender);
         Row("Your interests", _interests);
         var saveAbout = new Button { Text = "Save", AutoSize = true };
         var clearAbout = new Button { Text = "Clear", AutoSize = true };
@@ -167,6 +170,7 @@ internal sealed class ProfileForm : Form
         Select(_age, report?.AgeRange);
         Select(_work, report?.Profession);
         Select(_region, report?.Region);
+        Select(_gender, report?.Gender);
         for (var i = 0; i < _interests.Items.Count; i++)
         {
             _interests.SetItemChecked(i, report?.Interests.Contains(((Choice<Category>)_interests.Items[i]).Value) == true);
@@ -179,7 +183,8 @@ internal sealed class ProfileForm : Form
             ((Choice<string?>?)_age.SelectedItem)?.Value,
             ((Choice<string?>?)_work.SelectedItem)?.Value,
             ((Choice<string?>?)_region.SelectedItem)?.Value,
-            [.. _interests.CheckedItems.Cast<Choice<Category>>().Select(c => c.Value)]);
+            [.. _interests.CheckedItems.Cast<Choice<Category>>().Select(c => c.Value)],
+            ((Choice<string?>?)_gender.SelectedItem)?.Value);
         var saved = report.IsEmpty ? null : report;
         _inputs.SelfReport = saved;
         _saveSelfReport(saved);

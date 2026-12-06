@@ -28,9 +28,10 @@ public class ProfileLayersTests
     {
         var rules = SelfReportLayer.LoadRules(
         [
-            "AGE_25_34|||GAMING|TRAVEL",
-            "AGE_25_34|TEACHER||TRAVEL|PETS",
-            "|||MUSIC|PETS", // no conditions: never applies
+            "AGE_25_34||||GAMING|TRAVEL",
+            "AGE_25_34|TEACHER|||TRAVEL|PETS",
+            "||||MUSIC|PETS", // no conditions: never applies
+            "AGE_25_34|||MUSIC|PETS", // old five-field format: skipped
             "bad line",
         ]);
         Assert.Equal(3, rules.Count);
@@ -43,19 +44,53 @@ public class ProfileLayersTests
     }
 
     [Fact]
-    public void Distance_rules_never_use_gender()
+    public void Distance_rules_all_load_and_gender_is_male_or_female()
     {
         var lines = EmbeddedData.ReadLines("distance_rules.txt").ToList();
-        Assert.NotEmpty(lines);
-        Assert.All(lines, l => Assert.Equal(5, l.Split('|').Length));
-        Assert.DoesNotContain(lines, l => l.Contains("MALE", StringComparison.Ordinal));
+        Assert.Equal(75, lines.Count);
+        Assert.All(lines, l => Assert.Equal(6, l.Split('|').Length));
+        Assert.All(lines, l => Assert.Contains(l.Split('|')[3], (string[])["", "MALE", "FEMALE"]));
+        Assert.Equal(75, SelfReportLayer.LoadRules(lines).Count);
+    }
+
+    [Fact]
+    public void Gender_selects_its_rules_alone_or_with_other_fields()
+    {
+        var rules = SelfReportLayer.LoadRules(
+        [
+            "|||FEMALE|CRAFTS|",
+            "AGE_25_34|||MALE|SPORTS|BEAUTY",
+        ]);
+        var female = SelfReportLayer.WeightsFor(new SelfReport(null, null, null, [], "FEMALE"), rules);
+        Assert.Equal(SelfReportLayer.Close, female[Category.Crafts]);
+        Assert.Equal(1.0, female[Category.Sports]);
+
+        var youngMale = SelfReportLayer.WeightsFor(new SelfReport("AGE_25_34", null, null, [], "MALE"), rules);
+        Assert.Equal(SelfReportLayer.Close, youngMale[Category.Sports]);
+        Assert.Equal(SelfReportLayer.Distant, youngMale[Category.Beauty]);
+        Assert.Equal(1.0, youngMale[Category.Crafts]);
+
+        var olderMale = SelfReportLayer.WeightsFor(new SelfReport("AGE_45_54", null, null, [], "MALE"), rules);
+        Assert.All(olderMale.Values, w => Assert.Equal(1.0, w)); // the rule also needs the age range
+
+        var unset = SelfReportLayer.WeightsFor(new SelfReport("AGE_25_34", null, null, []), rules);
+        Assert.All(unset.Values, w => Assert.Equal(1.0, w)); // no gender: gender rules never apply
+    }
+
+    [Fact]
+    public void Gender_alone_makes_a_self_report_non_empty()
+    {
+        Assert.False(new SelfReport(null, null, null, [], "MALE").IsEmpty);
+        Assert.True(new SelfReport(null, null, null, []).IsEmpty);
     }
 
     [Fact]
     public void Self_report_sanitizes_unknown_values()
     {
-        var clean = new SelfReport("AGE_200", "SPY", "US_WEST", [Category.Pets, Category.Pets]).Sanitized();
+        var clean = new SelfReport("AGE_200", "SPY", "US_WEST", [Category.Pets, Category.Pets], "NONBINARY").Sanitized();
         Assert.Equal((null, null, "US_WEST"), (clean.AgeRange, clean.Profession, clean.Region));
+        Assert.Null(clean.Gender);
+        Assert.Equal("FEMALE", new SelfReport(null, null, null, [], "FEMALE").Sanitized().Gender);
         Assert.Equal([Category.Pets], clean.Interests);
     }
 

@@ -5,11 +5,12 @@ namespace HarvestThis.Core.Targeting;
 
 /// <summary>
 /// What the user chose to tell the app about themselves, all optional, so decoys can steer
-/// away from it (targeting layer 1). Only age range, kind of work, region and interests:
-/// never gender, ethnicity, religion, sexuality, disability or politics (guardrail 5). Stored
-/// encrypted in state.db and never sent anywhere.
+/// away from it (targeting layer 1). Only age range, kind of work, region, interests and gender
+/// (male or female, as in fauxx; owner decision 2026-12-06): never gender identity, ethnicity,
+/// religion, sexuality, disability or politics (guardrail 5). Stored encrypted in state.db and
+/// never sent anywhere. Gender only selects distance rules; personas never get one.
 /// </summary>
-public sealed record SelfReport(string? AgeRange, string? Profession, string? Region, IReadOnlyList<Category> Interests)
+public sealed record SelfReport(string? AgeRange, string? Profession, string? Region, IReadOnlyList<Category> Interests, string? Gender = null)
 {
     public static readonly IReadOnlyList<string> AgeRanges = ["AGE_18_24", "AGE_25_34", "AGE_35_44", "AGE_45_54", "AGE_55_64", "AGE_65_PLUS"];
 
@@ -19,14 +20,17 @@ public sealed record SelfReport(string? AgeRange, string? Profession, string? Re
     public static readonly IReadOnlyList<string> Regions =
         ["US_NORTHEAST", "US_SOUTHEAST", "US_MIDWEST", "US_SOUTHWEST", "US_WEST", "CANADA", "UK", "WESTERN_EUROPE", "EASTERN_EUROPE", "ASIA_PACIFIC", "LATIN_AMERICA", "MIDDLE_EAST_AFRICA", "OTHER"];
 
-    public bool IsEmpty => AgeRange is null && Profession is null && Region is null && Interests.Count == 0;
+    public static readonly IReadOnlyList<string> Genders = ["FEMALE", "MALE"];
+
+    public bool IsEmpty => AgeRange is null && Profession is null && Region is null && Gender is null && Interests.Count == 0;
 
     /// <summary>A copy with unknown values dropped (e.g. from an older or edited database).</summary>
     public SelfReport Sanitized() => new(
         AgeRanges.Contains(AgeRange) ? AgeRange : null,
         Professions.Contains(Profession) ? Profession : null,
         Regions.Contains(Region) ? Region : null,
-        [.. Interests.Distinct()]);
+        [.. Interests.Distinct()],
+        Genders.Contains(Gender) ? Gender : null);
 }
 
 /// <summary>
@@ -34,7 +38,7 @@ public sealed record SelfReport(string? AgeRange, string? Profession, string? Re
 /// interests) are suppressed to <see cref="Close"/>; categories distant from them are boosted to
 /// <see cref="Distant"/>; the rest stay 1. Softer than fauxx's 0.15: the decoys should still look
 /// like a whole person, not the exact complement of the user. Without a self-report every category is 1. Rules come from fauxx
-/// (<c>Data/distance_rules.txt</c>), minus every rule that used gender.
+/// (<c>Data/distance_rules.txt</c>).
 /// </summary>
 public static class SelfReportLayer
 {
@@ -70,12 +74,12 @@ public static class SelfReportLayer
         foreach (var line in lines)
         {
             var f = line.Split('|');
-            if (f.Length != 5)
+            if (f.Length != 6)
             {
                 continue;
             }
 
-            rules.Add(new Rule(Empty(f[0]), Empty(f[1]), Empty(f[2]), Parse(f[3]), Parse(f[4])));
+            rules.Add(new Rule(Empty(f[0]), Empty(f[1]), Empty(f[2]), Empty(f[3]), Parse(f[4]), Parse(f[5])));
         }
 
         return rules;
@@ -86,12 +90,13 @@ public static class SelfReportLayer
     }
 
     /// <summary>A rule applies when every field it names matches the report.</summary>
-    internal sealed record Rule(string? AgeRange, string? Profession, string? Region, IReadOnlyList<Category> Close, IReadOnlyList<Category> Distant)
+    internal sealed record Rule(string? AgeRange, string? Profession, string? Region, string? Gender, IReadOnlyList<Category> Close, IReadOnlyList<Category> Distant)
     {
         public bool Matches(SelfReport report) =>
             (AgeRange is null || AgeRange == report.AgeRange)
             && (Profession is null || Profession == report.Profession)
             && (Region is null || Region == report.Region)
-            && (AgeRange ?? Profession ?? Region) is not null; // a rule with no conditions never applies
+            && (Gender is null || Gender == report.Gender)
+            && (AgeRange ?? Profession ?? Region ?? Gender) is not null; // a rule with no conditions never applies
     }
 }

@@ -86,15 +86,17 @@ clamped at a minimum of 0.005:
   region) lives 30–90 days, and modules phase in over its first 20%.
 
 Never model sensitive attributes (race, religion, sexuality, gender identity, disability,
-politics) in rules.
+politics) in rules. The user's optional self-reported gender is the one exception (owner
+decision): it only selects distance rules, and personas never get one.
 
 **Layers 1 and 2 (M8a).** Both are neutral until the user fills them in, in the tray's
 *Your profile…* window. `TargetingInputs` holds them and the Tray saves them encrypted in
 state.db (`self_report` and `ad_snapshots` tables).
 - **Layer 1, self-report (`SelfReportLayer`):** the user may give an age range, kind of work,
-  region and interests. Their interests, and categories that fauxx's distance rules
-  (`Data/distance_rules.txt`) call close to them, weigh 0.3. Distant ones weigh 2.5, and close
-  wins. fauxx's rules that use gender are dropped, and the app never asks for gender.
+  region, gender (male or female, as in fauxx) and interests. Their interests, and categories
+  that fauxx's distance rules (`Data/distance_rules.txt`, all 75 rules) call close to them,
+  weigh 0.3. Distant ones weigh 2.5, and close wins. A rule applies when every field it
+  names matches, so a rule that names a gender never applies when none is given.
 - **Layer 2, ad-profile import (`AdProfileImport`, `CategoryMapper`, `AdProfileLayer`):**
   - The user pastes the interest list an ad platform shows them (Google's My Ad Center:
     "Categories used to show you ads"). Labels map to categories via fauxx's table

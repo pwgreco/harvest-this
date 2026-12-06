@@ -29,6 +29,8 @@ public static class ProfileText
         _ => Title(code),
     };
 
+    public static string Gender(string code) => Title(code);
+
     public static string Category(Category category) => Title(category.DataName());
 
     /// <summary>What a paste would import: "9 lines, 5 categories: Cooking, Pets, …", or why nothing would.</summary>

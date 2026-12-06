@@ -44,9 +44,9 @@ Settings.
 
 *Your profile…* in the tray menu lets you steer decoys away from the real you. Everything is
 optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
-- **About you:** age range, kind of work, region and interests. Decoys then avoid your
+- **About you:** age range, kind of work, region, gender and interests. Decoys then avoid your
   interests and things typical of people like you, and favour things that aren't. It never
-  asks about gender, ethnicity, religion, sexuality, health or politics.
+  asks about ethnicity, religion, sexuality, health or politics.
 - **Imported ad profiles:** paste the interests an ad platform says it has inferred about you
   (for Google: My Ad Center, Manage privacy, "Categories used to show you ads"). Decoys
   avoid those and favour the rest. Import again later to see whether they changed. Only the

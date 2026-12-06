@@ -155,19 +155,17 @@ rows = [f"{label}|{cat if cat in kept_categories else '-'}" for label, cat in so
     + "\n".join(rows) + "\n", encoding="utf-8")
 print(f"platform labels: {len(rows)}")
 
-# 6. Demographic distance rules (layer 1): "age|profession|region|close|distant", empty = any.
-# Rules that use gender are dropped (guardrail 5: no gender modelling), and so are excluded categories.
+# 6. Demographic distance rules (layer 1): "age|profession|region|gender|close|distant", empty = any.
+# Excluded categories are dropped from every rule. Gender is the user's optional self-report (owner decision).
 rules = json.loads((fauxx / "demographic_distance_rules.json").read_text(encoding="utf-8"))
 rows = []
 for r in rules:
-    if r.get("gender"):
-        continue
     close = [c for c in r.get("close", []) if c in kept_categories]
     distant = [c for c in r.get("distant", []) if c in kept_categories]
     if not close and not distant:
         continue
-    rows.append("|".join([r.get("ageRange") or "", r.get("profession") or "", r.get("region") or "", ",".join(close), ",".join(distant)]))
+    rows.append("|".join([r.get("ageRange") or "", r.get("profession") or "", r.get("region") or "", r.get("gender") or "", ",".join(close), ",".join(distant)]))
 (data / "distance_rules.txt").write_text(
-    header + "# age range|profession|region|close categories|distant categories (empty field: any). Gender rules dropped.\n"
+    header + "# age range|profession|region|gender|close categories|distant categories (empty field: any).\n"
     + "\n".join(rows) + "\n", encoding="utf-8")
 print(f"distance rules: {len(rows)} of {len(rules)}")

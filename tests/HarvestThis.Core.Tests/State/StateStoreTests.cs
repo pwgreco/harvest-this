@@ -213,19 +213,29 @@ public sealed class StateStoreTests : IDisposable
     }
 
     [Fact]
+    public void Self_report_saved_before_gender_existed_still_loads()
+    {
+        var report = StateStore.ParseSelfReport("""{"ageRange":"AGE_35_44","profession":"TEACHER","region":"UK","interests":["PETS"]}""")!;
+        Assert.Equal(("AGE_35_44", "TEACHER", "UK"), (report.AgeRange, report.Profession, report.Region));
+        Assert.Equal([Category.Pets], report.Interests);
+        Assert.Null(report.Gender);
+    }
+
+    [Fact]
     public void Self_report_and_ad_imports_round_trip_encrypted()
     {
         var at = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         using (var store = StateStore.Open(DbPath, new FakeProtector()).Store!)
         {
             Assert.Null(store.LoadSelfReport());
-            store.SaveSelfReport(new SelfReport("AGE_35_44", "TEACHER", "UK", [Category.Pets, Category.Music]));
+            store.SaveSelfReport(new SelfReport("AGE_35_44", "TEACHER", "UK", [Category.Pets, Category.Music], "FEMALE"));
             store.AddAdSnapshot(new AdProfileSnapshot(at.AddDays(1), "Meta", ["Fashion"], [Category.Fashion]));
             store.AddAdSnapshot(new AdProfileSnapshot(at, "Google", ["Video Games", "Astrology"], [Category.Gaming]));
         }
 
         var raw = File.ReadAllText(DbPath, System.Text.Encoding.Latin1);
         Assert.DoesNotContain("TEACHER", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("FEMALE", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("Astrology", raw, StringComparison.Ordinal);
 
         var reopened = StateStore.Open(DbPath, new FakeProtector());
@@ -235,6 +245,7 @@ public sealed class StateStoreTests : IDisposable
             var report = store.LoadSelfReport()!;
             Assert.Equal(("AGE_35_44", "TEACHER", "UK"), (report.AgeRange, report.Profession, report.Region));
             Assert.Equal([Category.Pets, Category.Music], report.Interests);
+            Assert.Equal("FEMALE", report.Gender);
             var snapshots = store.LoadAdSnapshots();
             Assert.Equal(["Google", "Meta"], snapshots.Select(s => s.Platform)); // oldest first
             Assert.Equal(["Video Games", "Astrology"], snapshots[0].Labels);

@@ -85,7 +85,9 @@ The app's purpose is to protect its own user's privacy. It must not harm third p
    visits for illegal, sexual, extremist or self-harm content, or for sensitive categories
    (health, pregnancy, debt, legal trouble, gambling, dating, religion, politics). Those
    could hurt the user. `SafetyFilter` runs on every action. Personas and targeting rules
-   never model race, religion, sexuality, gender identity, disability or politics.
+   never model race, religion, sexuality, gender identity, disability or politics. The one
+   exception is an owner decision: the user may optionally give their gender (male or
+   female) in the self-report, used only to pick distance rules. Personas never get one.
 6. **The app itself collects nothing.** No telemetry, analytics, or phone-home. Logs stay
    local and contain no browsing data from the user's real activity.
 7. **Respect the machine.** Low CPU/bandwidth, pause on battery and metered connections by

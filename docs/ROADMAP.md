@@ -23,12 +23,9 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
      connections. This makes DNS noise part of browsing, not a separate module.
   3. Detect Secure DNS and send the noise to the same DoH resolver, or skip DNS noise when it's on.
   Today it's on by default for new installs.
-- **Gender in the self-report? (raised in M8a)** fauxx's self-report asks for binary gender
-  and has 15 rules that use it. The guardrails rule out modelling gender identity, so
-  harvest-this doesn't ask, and those rules were dropped. Keep it that way, or offer it as an
-  optional field?
 
 - **Code signing? (raised in M9)** Releases are unsigned, so SmartScreen warns on first run.
+  The repo stays private for now (see Decisions), which rules out option 1 until it's public.
   The options are:
   1. SignPath Foundation: free for open-source projects, signs in CI. It needs a public repo
      with an OSI license (AGPL qualifies) and an application to SignPath.
@@ -38,8 +35,8 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
 - **Publish to winget? (raised in M9)** `scripts/winget-manifest.sh vX.Y.Z` writes the
   manifests for a release (portable zip, WebView2 runtime as a dependency). Submitting them
   to microsoft/winget-pkgs needs a public repo and a published release, and the
-  package then shows up in public search. When should that happen, and under which
-  identifier (today `pwgreco.HarvestThis`)?
+  package then shows up in public search. Deferred while the repo is private; when it goes
+  public, which identifier (today `pwgreco.HarvestThis`)?
 
 ## Decisions (2026-12-06)
 
@@ -71,6 +68,12 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), no admin. Check for the
   WebView2 runtime at startup and link to Microsoft's bootstrapper if it's missing.
   Later: winget once stable. MSIX only after code signing is set up (SignPath OSS).
+- **Repo visibility:** keep the repo private for now. SignPath Foundation signing and the
+  winget submission both need it public, so they wait.
+- **Gender in the self-report:** offer it as an optional field (male or female, as in fauxx),
+  and use all 15 of fauxx's distance rules that name it. It only steers decoys away from the
+  user; personas never get a gender, and it's stored encrypted like the rest of the
+  self-report. This is the one exception to guardrail 5's list.
 
 ## Milestones
 
