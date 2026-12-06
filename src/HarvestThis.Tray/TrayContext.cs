@@ -63,14 +63,14 @@ internal sealed class TrayContext : ApplicationContext
         var rateLimiter = new RateLimiter(time);
         var crawl = new CrawlList(safety);
         _ = Task.Run(crawl.Preload); // filter the top-sites list off the UI thread, before the first result click
-        var dependencies = new PageDependencies(); // memory only: hosts decoy pages loaded, for DNS noise
 
         // Decoys run in hidden WebView2 profiles when the runtime is installed, else over plain HTTP.
         var edgeVersion = WebView2NoiseExecutor.InstalledVersion();
         var http = new HttpNoiseExecutor(_http, BrowserIdentity.ForHost(time, CultureInfo.CurrentUICulture, edgeVersion));
         if (edgeVersion is not null)
         {
-            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety, rateLimiter, crawl, dependencies);
+            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety, rateLimiter, crawl,
+                prefetch: () => _settings is { } s && s.EnabledModules.Contains(DnsPrefetch.ModuleName, StringComparer.OrdinalIgnoreCase));
             _browser.Diagnostic += message => _log?.RecordFault(new InvalidOperationException(message));
         }
         else
@@ -119,7 +119,6 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         _executor = new ExecutorRouter(_browser ?? (INoiseExecutor)http, http, () => _browser is not null);
-        var dns = new DnsNoiseExecutor(dependencies, safety, new Random()); // own Random: runs on the engine thread
         _executor.PreferredFailed += ex => _log?.RecordFault(new InvalidOperationException($"Browser decoy failed, used HTTP instead: {ex.Message}", ex));
         _engine = new NoiseEngine(
             sources:
@@ -131,14 +130,13 @@ internal sealed class TrayContext : ApplicationContext
                     new QueryBank(safety)),
                 new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.CookieSaturation, recent),
                 new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.AdPollution, recent),
-                new DnsNoiseSource(targeting, crawl, dependencies, recent),
                 new AppStoreNoiseSource(targeting), // off by default: not in AppSettings' default modules
             ],
             safety: safety,
             // The scheduler gets its own Random: the UI thread can reach it via the Intensity setter.
             scheduler: new NoiseScheduler(new SchedulerOptions(), time, new Random()),
             rateLimiter: rateLimiter,
-            executor: new KindRouter(dns, _executor),
+            executor: _executor,
             time: time,
             random: random);
 
@@ -335,6 +333,10 @@ internal sealed class TrayContext : ApplicationContext
 
     private void SetIntensity(Intensity level) => Update(_settings with { Intensity = level });
 
+    /// <summary>The modules Settings offers: the engine's sources, plus "dns" when the decoy browser is there to prefetch.</summary>
+    private IReadOnlyList<string> ModuleNames() =>
+        _browser is null ? _engine.AvailableSources : [.. _engine.AvailableSources, DnsPrefetch.ModuleName];
+
     private void TogglePause() => Update(_settings with { Paused = !_engine.IsPaused });
 
     private void ShowProfile()
@@ -370,7 +372,7 @@ internal sealed class TrayContext : ApplicationContext
             return;
         }
 
-        using var form = _settingsForm = new SettingsForm(_settings, _engine.AvailableSources);
+        using var form = _settingsForm = new SettingsForm(_settings, ModuleNames());
         try
         {
             if (form.ShowDialog() == DialogResult.OK)

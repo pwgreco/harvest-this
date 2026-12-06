@@ -5,7 +5,7 @@ public enum NoiseKind
     Search,
     Visit,
 
-    /// <summary>A burst of DNS lookups shaped like a page load (module 5). No connection is made to the site.</summary>
+    /// <summary>A DNS prefetch of a site a decoy page linked to (module 5), done by the decoy browser. No connection is made to the site.</summary>
     Dns,
 }
 

@@ -477,6 +477,9 @@ public static class LinkPicker
         return string.Join('.', labels[^take..]);
     }
 
+    /// <summary>A search engine, ad network or app store host: never opened, prefetched or clicked.</summary>
+    internal static bool IsEngineAdOrStoreHost(string host) => IsEngineOrAdHost(host) || IsAppStore(host);
+
     private static bool IsEngineOrAdHost(string host) =>
         host.Split('.').Any(label => EngineHostFamilies.Contains(label));
 

@@ -1,3 +1,4 @@
+using HarvestThis.Core.Execution;
 using HarvestThis.Core.Scheduling;
 using HarvestThis.Core.Settings;
 
@@ -57,8 +58,12 @@ internal sealed class SettingsForm : Form
         var ok = new Button { Text = "Save", DialogResult = DialogResult.OK, AutoSize = true };
         var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
         AcceptButton = ok;
-        void UpdateOk(int pendingChange = 0) => ok.Enabled = _modules.CheckedItems.Count + pendingChange > 0;
-        _modules.ItemCheck += (_, e) => UpdateOk(e.NewValue == CheckState.Checked ? 1 : -1);
+        // At least one module that runs sessions: dns alone only adds hints to decoy pages, so with
+        // nothing else checked no decoy would ever run.
+        static bool RunsSessions(object item) => !string.Equals((string)item, DnsPrefetch.ModuleName, StringComparison.OrdinalIgnoreCase);
+        void UpdateOk(ItemCheckEventArgs? pending = null) => ok.Enabled = Enumerable.Range(0, _modules.Items.Count)
+            .Any(i => RunsSessions(_modules.Items[i]) && (pending?.Index == i ? pending.NewValue == CheckState.Checked : _modules.GetItemChecked(i)));
+        _modules.ItemCheck += (_, e) => UpdateOk(e);
         UpdateOk();
         CancelButton = cancel;
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
@@ -96,7 +101,13 @@ internal sealed class SettingsForm : Form
         Intensity = (Intensity)(_intensity.SelectedItem ?? current.Intensity),
         ActiveStartHour = (int)_start.Value,
         ActiveEndHour = (int)_end.Value,
-        EnabledModules = _modules.CheckedItems.Cast<string>().ToList(),
+        // Modules this form didn't offer (dns without WebView2) keep their setting, so installing
+        // WebView2 later brings them back as they were.
+        EnabledModules =
+        [
+            .. _modules.CheckedItems.Cast<string>(),
+            .. current.EnabledModules.Where(m => !_modules.Items.Cast<string>().Contains(m, StringComparer.OrdinalIgnoreCase)),
+        ],
         StartWithWindows = _autostart.Checked,
         PauseOnBattery = _pauseOnBattery.Checked,
         PauseOnMetered = _pauseOnMetered.Checked,

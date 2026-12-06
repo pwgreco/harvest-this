@@ -7,8 +7,8 @@ rotating synthetic personas. It's a Windows take on the design of
 
 > Status: alpha. Search decoys (with the occasional result click), site visits that build
 > up tracker cookies, and ad-supported page views run behind rotating personas, in hidden Edge
-> (WebView2) profiles with a plain-HTTP fallback. DNS lookups shaped like page loads add
-> decoy names to what your network and ISP see.
+> (WebView2) profiles with a plain-HTTP fallback. DNS prefetch hints in decoy pages
+> add decoy names to what your network and ISP see.
 > See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What it won't do
@@ -24,7 +24,8 @@ All decoy content comes from curated lists, filtered against harmful and sensiti
 entirely).
 
 DNS noise is visible to whoever runs your network's DNS, for example your employer on a
-work-managed PC. Turn off the **dns** module in Settings if that matters.
+work-managed PC. Turn off the **dns** module in Settings if that matters. It needs the WebView2
+runtime: the decoy browser does the lookups.
 
 The **apps** module is off by default. Turned on, it occasionally searches the Microsoft
 Store website for apps in decoy categories ("meal planner", "fishing forecast"). It only

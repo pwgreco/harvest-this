@@ -48,7 +48,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     private readonly SafetyFilter _safety;
     private readonly INavigationGate _navigationGate;
     private readonly CrawlList _crawl;
-    private readonly PageDependencies? _dependencies;
+    private readonly Func<bool>? _prefetch;
     private readonly Random _random = new(); // Tray-side; only used on the UI thread
     private readonly Dictionary<string, (CoreWebView2Controller Controller, DateTimeOffset LastUsed)> _controllers = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -66,10 +66,10 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     /// <param name="host">A control on the UI thread whose window handle parents the browsers.</param>
     /// <param name="navigationGate">Rate limits every extra page a decoy opens (result clicks, followed links).</param>
     /// <param name="crawl">The curated sites a result click may land on.</param>
-    /// <param name="dependencies">Learns which hosts each decoy page loads, for DNS noise. Null: not recorded.</param>
-    public WebView2NoiseExecutor(Control host, string userDataFolder, SafetyFilter safety, INavigationGate navigationGate, CrawlList crawl, PageDependencies? dependencies = null)
+    /// <param name="prefetch">Whether DNS noise (module 5) is on: decoy pages then get dns-prefetch hints (<see cref="DnsPrefetch"/>). Null: never.</param>
+    public WebView2NoiseExecutor(Control host, string userDataFolder, SafetyFilter safety, INavigationGate navigationGate, CrawlList crawl, Func<bool>? prefetch = null)
     {
-        _dependencies = dependencies;
+        _prefetch = prefetch;
         _host = host;
         _userDataFolder = userDataFolder;
         _safety = safety;
@@ -225,10 +225,15 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
             }
 
             _expectedSite = final;
+            var prefetched = new List<string>();
+            await PrefetchAsync(web, final, prefetched, cancellationToken);
             await DwellAsync(web, action.Dwell ?? TimeSpan.FromSeconds(5), cancellationToken);
-            await RecordDependenciesAsync(web, final, action.Target);
-            var followed = await FollowLinksAsync(web, action, final, cancellationToken);
-            return followed.Count == 0 ? verdict : verdict with { FollowedPages = followed };
+            var followed = await FollowLinksAsync(web, action, final, prefetched, cancellationToken);
+            return verdict with
+            {
+                FollowedPages = followed.Count == 0 ? null : followed,
+                PrefetchedHosts = prefetched.Count == 0 ? null : prefetched,
+            };
         }
         finally
         {
@@ -253,7 +258,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     /// sites only for result clicks, no reading on from news or uncurated sites) and each page load passes the rate limiter first. Any failure, a
     /// throttled host or a redirect off the site ends the chain. Returns the pages that loaded.
     /// </summary>
-    private async Task<List<Uri>> FollowLinksAsync(CoreWebView2 web, NoiseAction action, Uri current, CancellationToken cancellationToken)
+    private async Task<List<Uri>> FollowLinksAsync(CoreWebView2 web, NoiseAction action, Uri current, List<string> prefetched, CancellationToken cancellationToken)
     {
         var followed = new List<Uri>();
         var visited = new HashSet<string>(StringComparer.Ordinal) { LinkPicker.Normalize(current) };
@@ -317,8 +322,8 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
             visited.Add(LinkPicker.Normalize(landed));
             current = landed;
             _expectedSite = landed;
+            await PrefetchAsync(web, landed, prefetched, cancellationToken);
             await DwellAsync(web, FollowDwell(), cancellationToken);
-            await RecordDependenciesAsync(web, landed, null);
         }
 
         return followed;
@@ -432,20 +437,32 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     /// <summary>Time on a followed page: median about 20 s, between 8 s and 60 s.</summary>
     private TimeSpan FollowDwell() => DwellTime.Sample(_random, 20, 8, 60);
 
-    /// <summary>Remembers which hosts this decoy page loaded, so DNS noise can replay them (decoy pages only).</summary>
-    /// <param name="requested">The address asked for, if a redirect may have changed the host: DNS noise looks up the listed name.</param>
-    private async Task RecordDependenciesAsync(CoreWebView2 web, Uri page, Uri? requested)
+    /// <summary>
+    /// DNS noise (module 5), when on: as the page arrives, adds dns-prefetch hints for 1–3 of the
+    /// allow-listed sites it links to, so the decoy browser itself looks them up (<see cref="DnsPrefetch"/>).
+    /// Adds what it hinted to <paramref name="prefetched"/>, without repeats.
+    /// </summary>
+    private async Task PrefetchAsync(CoreWebView2 web, Uri page, List<string> prefetched, CancellationToken cancellationToken)
     {
-        if (_dependencies is null)
+        if (_prefetch?.Invoke() != true)
         {
             return;
         }
 
-        var hosts = PageDependencies.ParseHosts(await RunScriptAsync(web, PageDependencies.ResourceHostsScript));
-        _dependencies.Record(page.Host, hosts);
-        if (requested is not null && !string.Equals(requested.Host, page.Host, StringComparison.OrdinalIgnoreCase))
+        var links = LinkPicker.ParseLinks(await RunScriptAsync(web, LinkPicker.CollectLinksScript));
+        var hosts = DnsPrefetch.Pick(DnsPrefetch.Candidates(page, links, _safety, _crawl.MayOpenResult), _random)
+            .Where(h => !prefetched.Contains(h))
+            .ToList();
+        if (hosts.Count == 0)
         {
-            _dependencies.Record(requested.Host, hosts.Prepend(page.Host)); // rei.com loads www.rei.com first
+            return;
+        }
+
+        // A moment after load, so the hints aren't always the very last lookups of the page.
+        await Task.Delay(TimeSpan.FromMilliseconds(_random.Next(100, 1500)), cancellationToken);
+        if (DnsPrefetch.ParseAdded(await RunScriptAsync(web, DnsPrefetch.HintScript(hosts))) == hosts.Count)
+        {
+            prefetched.AddRange(hosts); // log only hints that were really added
         }
     }
 

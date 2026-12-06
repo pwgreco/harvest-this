@@ -359,6 +359,24 @@ public class NoiseEngineTests
     }
 
     [Fact]
+    public async Task Activity_log_records_each_prefetched_host_as_a_dns_lookup()
+    {
+        var executor = new RecordingExecutor(new ExecutionResult(
+            ExecutionOutcome.Success, FollowedPages: [new Uri("https://www.rei.com/a")], PrefetchedHosts: ["en.wikipedia.org", "www.etsy.com"]));
+        var rig = Build(new FakeSource("a"), executor);
+        var log = new HarvestThis.Core.Activity.ActivityLog(rig.Time);
+        log.Attach(rig.Engine);
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+
+        var dns = log.Recent().Where(e => e.Kind == NoiseKind.Dns).ToList();
+        Assert.Equal(["www.etsy.com", "en.wikipedia.org"], dns.Select(e => e.Host)); // newest first
+        Assert.All(dns, e => Assert.Equal(DnsPrefetch.ModuleName, e.Source));
+        Assert.Equal(4, log.Recent().Count);
+    }
+
+    [Fact]
     public async Task Activity_log_records_each_followed_page_as_a_visit()
     {
         var executor = new RecordingExecutor(new ExecutionResult(

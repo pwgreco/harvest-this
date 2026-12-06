@@ -4,16 +4,6 @@
 
 The repo owner decides these. Agents: raise them, don't settle them silently.
 
-- **How far should DNS noise go? (raised in M7)** Decoy lookups use the system resolver and
-  never connect afterwards. An ISP that sees both DNS and traffic flows could notice names that
-  are resolved but never followed by a TLS connection. And if the user's Edge uses Secure DNS
-  (DoH), the only plain browser-like lookups on the wire would be the decoys. The options are:
-  1. Keep it as is: cheap, and it fills resolver logs that see DNS only (many ISPs).
-  2. Tie each lookup burst to a real decoy visit to the same site, so lookups are followed by
-     connections. This makes DNS noise part of browsing, not a separate module.
-  3. Detect Secure DNS and send the noise to the same DoH resolver, or skip DNS noise when it's on.
-  Today it's on by default for new installs.
-
 - **Publish to winget? (raised in M9)** `scripts/winget-manifest.sh vX.Y.Z` writes the
   manifests for a release (portable zip, WebView2 runtime as a dependency). Submitting them
   to microsoft/winget-pkgs needs a public repo and a published release, and the
@@ -71,6 +61,12 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
     flagged as news-like or close to money, debt or health (`Data/read_only_hosts.txt`). Top
     sites only get the landing page. News is capped at 12% of a category's visits and is
     never a persona favourite.
+- **DNS noise (M7 question):** keep it, shaped like a browser's link prefetching rather than
+  page loads that never happen: 1–3 names per page, from the links on pages decoys actually
+  load, timed with the browsing. Built in M11 as dns-prefetch hints in the decoy pages, so the
+  decoy browser does the lookups itself (the realism review showed lookups from the app's own
+  process are easy to tell apart). Secure DNS isn't detected: that would mean reading the
+  user's real browser profile (guardrail 3). Without WebView2 there is no DNS noise.
 - **Gender in the self-report:** offer it as an optional field (male or female, as in fauxx),
   and use all 15 of fauxx's distance rules that name it. It only steers decoys away from the
   user; personas never get a gender, and it's stored encrypted like the rest of the
@@ -107,9 +103,15 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [ ] M9b: winget submission (waiting for a public repo; releases stay unsigned by decision)
 - [x] M10: Wider sites: reviewed top-sites allow-list for result clicks, read-only news
   sections, popularity-weighted visits
+- [x] M11: DNS noise shaped like link prefetching
 
 ## Later (not yet scheduled)
 
+- From the M11 realism review, not done: hinted hosts are outbound-link sites, while real
+  pages mostly hint their third-party resource hosts, so an observer with DNS and traffic flows
+  (an ISP) could notice hinted top sites that are never connected to. The effect is small
+  against a real browser's dozens of lookups per page. Hinting resource hosts, or some
+  non-allow-listed outbound hosts, would need a guardrail review.
 - From the M10 realism review, not done:
   - News section fronts are never read on, which is itself a pattern. Following one link
     inside the same non-political section (`/sport/…`) would fix it, but it changes the

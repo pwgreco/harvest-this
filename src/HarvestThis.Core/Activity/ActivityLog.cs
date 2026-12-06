@@ -66,6 +66,12 @@ public sealed class ActivityLog
                 // Each page a browser decoy clicked through to is its own visit.
                 Record(new NoiseAction(NoiseKind.Visit, page, action.SourceName, PersonaId: action.PersonaId), ExecutionOutcome.Success);
             }
+
+            foreach (var host in result.PrefetchedHosts ?? [])
+            {
+                // DNS prefetch hints on those pages (module 5): logged as lookups by the "dns" module.
+                Record(new NoiseAction(NoiseKind.Dns, new Uri($"https://{host}/"), DnsPrefetch.ModuleName, PersonaId: action.PersonaId), ExecutionOutcome.Success);
+            }
         };
         engine.Faulted += RecordFault;
     }
