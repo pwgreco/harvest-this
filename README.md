@@ -10,8 +10,10 @@ rotating synthetic personas. It's a Windows take on the design of
 
 ## What it won't do
 
-It never clicks ads, never logs in, never touches your real browser profile, and never
-sends telemetry. It rate-limits itself so no site gets hammered. All decoy content comes
+It never clicks ads, never logs in or submits forms, never touches your real browser
+profile, and sends no telemetry of its own. (Decoy browsing uses Microsoft's WebView2/Edge
+runtime, which may contact Microsoft services, such as updates and SmartScreen checks of
+the decoy URLs, under your Windows settings.) It rate-limits itself so no site gets hammered. All decoy content comes
 from curated lists, filtered against harmful and sensitive topics.
 
 ## Settings
@@ -39,9 +41,13 @@ automatically too.
   means it pushed back or didn't respond. Either way the app backs off from that engine
   automatically: from 2 minutes up to 6 hours, or longer if the site asks.
 
-Whether the noise actually changes your ad profile is a slower question. Plain HTTP decoys
-share your IP but not your browser cookies. Profile-level effects start with the WebView2
-personas (M4 and M5), and M8 adds a before/after comparison of your exported ad profiles.
+The status line says **(browser)** when decoys run in hidden Edge (WebView2) profiles, and
+**(HTTP only)** when the WebView2 Runtime is missing, which is less effective. Windows 11
+includes the runtime; on Windows 10, click the warning balloon to install it.
+
+Whether the noise actually changes your ad profile is a slower question. Decoys share your
+IP and look like your Edge, but they use their own isolated profiles, never your real
+cookies. M8 adds a before/after comparison of your exported ad profiles.
 
 ## Develop
 

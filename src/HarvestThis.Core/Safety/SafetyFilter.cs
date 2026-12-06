@@ -39,7 +39,8 @@ public sealed class SafetyFilter
             return false;
         }
 
-        var text = $"{action.Query} {Uri.UnescapeDataString(action.Target.PathAndQuery)}";
+        // Host labels count too: a redirect to casino.example.com must be caught even with an empty path.
+        var text = $"{action.Query} {action.Target.Host} {Uri.UnescapeDataString(action.Target.PathAndQuery)}";
         var words = text.Split(
             [' ', '+', '/', '?', '&', '=', '-', '_', '.', ','],
             StringSplitOptions.RemoveEmptyEntries);

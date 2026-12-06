@@ -24,10 +24,17 @@ internal sealed class TrayContext : ApplicationContext
     private readonly SynchronizationContext _ui;
     private readonly CancellationTokenSource _cts = new();
     private readonly HttpClient _http = HttpNoiseExecutor.CreateHttpClient();
+    private readonly BrowserHostForm _browserHost = new();
+    private readonly WebView2NoiseExecutor? _browser;
+    private readonly ExecutorRouter _executor;
     private readonly Font _boldFont;
     private readonly SettingsStore _store = new(SettingsStore.DefaultPath());
     private readonly RunKeyAutostart _autostart = new();
+    private const string RuntimeMissingWarning =
+        "Microsoft Edge WebView2 Runtime isn't installed, so decoys use plain HTTP (less effective). Click to download it.";
+
     private readonly List<string> _startupWarnings = [];
+    private string? _lastBalloon;
     private AppSettings _settings;
     private bool _canSave;
     private SettingsForm? _settingsForm;
@@ -41,16 +48,33 @@ internal sealed class TrayContext : ApplicationContext
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         var random = new Random();
         var time = TimeProvider.System;
+        var safety = new SafetyFilter();
+
+        // Decoys run in hidden WebView2 profiles when the runtime is installed, else over plain HTTP.
+        var edgeVersion = WebView2NoiseExecutor.InstalledVersion();
+        var http = new HttpNoiseExecutor(_http, BrowserIdentity.ForHost(time, CultureInfo.CurrentUICulture, edgeVersion));
+        if (edgeVersion is not null)
+        {
+            _browser = new WebView2NoiseExecutor(_browserHost, WebView2NoiseExecutor.DefaultUserDataFolder(), safety);
+            _browser.Diagnostic += message => _log?.RecordFault(new InvalidOperationException(message));
+        }
+        else
+        {
+            _startupWarnings.Add(RuntimeMissingWarning);
+        }
+
+        _executor = new ExecutorRouter(_browser ?? (INoiseExecutor)http, http, () => _browser is not null);
+        _executor.PreferredFailed += ex => _log?.RecordFault(new InvalidOperationException($"Browser decoy failed, used HTTP instead: {ex.Message}", ex));
         _engine = new NoiseEngine(
             sources:
             [
                 new SearchQueryNoiseSource(random),
             ],
-            safety: new SafetyFilter(),
+            safety: safety,
             // The scheduler gets its own Random: the UI thread can reach it via the Intensity setter.
             scheduler: new NoiseScheduler(new SchedulerOptions(), time, new Random()),
             rateLimiter: new RateLimiter(time),
-            executor: new HttpNoiseExecutor(_http, BrowserIdentity.ForHost(time, CultureInfo.CurrentUICulture)),
+            executor: _executor,
             time: time,
             random: random);
 
@@ -104,6 +128,22 @@ internal sealed class TrayContext : ApplicationContext
             Visible = true,
         };
         _icon.DoubleClick += (_, _) => ShowActivity();
+        _icon.BalloonTipClicked += (_, _) =>
+        {
+            if (_lastBalloon != RuntimeMissingWarning)
+            {
+                return;
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(WebView2NoiseExecutor.RuntimeDownloadUrl) { UseShellExecute = true });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // No default browser registered; nothing more to do.
+            }
+        };
 
         _refreshTimer.Tick += (_, _) => RefreshStatus();
         _refreshTimer.Start();
@@ -124,9 +164,15 @@ internal sealed class TrayContext : ApplicationContext
         _ => $"{level} (~{IntensityProfile.ActionsPerHour(level)}/hour)",
     };
 
-    private string StateText() => StatusText.State(_engine.IsPaused, _engine.IsActiveTime, _engine.EnabledSources.Count > 0);
+    private string StateText() =>
+        StatusText.State(_engine.IsPaused, _engine.IsActiveTime, _engine.EnabledSources.Count > 0) +
+        (_executor.UsingPreferred && _browser is not null ? " (browser)" : " (HTTP only)");
 
-    private void Warn(string message) => _icon.ShowBalloonTip(8000, "harvest-this", message, ToolTipIcon.Warning);
+    private void Warn(string message)
+    {
+        _lastBalloon = message;
+        _icon.ShowBalloonTip(8000, "harvest-this", message, ToolTipIcon.Warning);
+    }
 
     /// <summary>Called from the engine thread; coalesces refreshes onto the UI thread.</summary>
     private void QueueRefresh()
@@ -256,6 +302,7 @@ internal sealed class TrayContext : ApplicationContext
     {
         _cts.Cancel();
         _refreshTimer.Stop();
+        _browser?.Dispose();
         _activityForm?.Close();
         _icon.Visible = false;
         base.ExitThreadCore();
@@ -271,6 +318,7 @@ internal sealed class TrayContext : ApplicationContext
             _icon.Dispose();
             _cts.Dispose();
             _http.Dispose();
+            _browserHost.Dispose();
         }
 
         base.Dispose(disposing);

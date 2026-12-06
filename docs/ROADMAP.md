@@ -14,6 +14,9 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
    intensity as a daily mean shaped by a diurnal curve with "away" blocks (proposed for M5);
    or lower the search share once other modules exist. Until decided, the per-engine cap
    (60/hour per host) and block backoff limit the damage.
+3. **SmartScreen for decoy browsing.** WebView2 checks visited URLs with Microsoft SmartScreen
+   by default. Kept on for now: it protects against malicious pages, at the cost of telling
+   Microsoft the decoy URLs (not the user's real browsing). Turn it off?
 
 ## Decisions (2026-12-06)
 
@@ -51,7 +54,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
   the encrypted state.db (M5)
 - [x] M3: Settings UI (intensity, active hours, modules) persisted to settings.json;
   autostart toggle (Run key)
-- [ ] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
+- [x] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
 - [ ] M5: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
   fauxx query banks; generative queries instead of fixed templates); presence model
   (diurnal curve, day-to-day variation, away blocks); encrypted state.db (DPAPI)

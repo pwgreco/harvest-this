@@ -25,6 +25,16 @@ public class SafetyFilterTests
     public void Blocks_ad_endpoints(string url) =>
         Assert.False(new SafetyFilter().IsAllowed(new NoiseAction(NoiseKind.Visit, new Uri(url), "test")));
 
+    [Theory]
+    [InlineData("https://casino.example.com/")]
+    [InlineData("https://www.guns-online.example/")]
+    public void Blocks_blocklisted_terms_in_the_host(string url) =>
+        Assert.False(new SafetyFilter().IsAllowed(new NoiseAction(NoiseKind.Visit, new Uri(url), "test")));
+
+    [Fact]
+    public void Host_matching_uses_whole_labels() =>
+        Assert.True(new SafetyFilter(["hack"]).IsAllowed(new NoiseAction(NoiseKind.Visit, new Uri("https://hackaday.example/"), "test")));
+
     [Fact]
     public void Allows_benign_query() =>
         Assert.True(new SafetyFilter().IsAllowed(Search("sourdough baking tips")));

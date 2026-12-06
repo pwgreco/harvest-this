@@ -36,7 +36,7 @@ Effectiveness depends on two properties:
 | 1 | Search | Search sessions on Google/Bing/Yahoo (not DDG, which does not profile): a query, maybe refinements, 1–2 result clicks, short dwell. Each install/persona has a sticky primary engine. | Sessions with narrowing refinements, Referer, sticky primary engine and a rotating topic working set over HTTP (`SearchQueryNoiseSource`); result clicks in M6 |
 | 2 | Ad pollution | **Page views only** of ad-supported pages in a category-weighted crawl list. Never clicks ads, never triggers conversions. Sensitive IAB categories excluded. | TODO |
 | 3 | Cookie saturation | Visits categorized sites in a persona's isolated WebView2 profile to build up tracker cookies, sometimes following 1–3 same-site links (skipping login, cart and account pages). | TODO |
-| 4 | Device identity | A stable, plausible Windows/Edge identity per persona (UA plus matching client hints). No canvas noise or navigator overrides. | TODO |
+| 4 | Device identity | A stable, plausible Windows/Edge identity per persona (UA plus matching client hints). No canvas noise or navigator overrides. | WebView2 sends the real Edge identity; the HTTP fallback's UA uses the installed Edge major version |
 | 5 | DNS noise | Page-load-shaped bursts of lookups (site plus its CDN, font and analytics hosts) through the system resolver or DoH. | TODO |
 | 6 | App signals | Microsoft Store web searches for off-profile app categories. Never installs anything. Off by default. | TODO |
 
@@ -55,6 +55,9 @@ Effectiveness depends on two properties:
 | `SafetyFilter` | `Core/Safety/` | Blocks harmful or sensitive terms, harmful domains, and ad-click endpoints. Runs on *every* action. |
 | `NoiseScheduler` | `Core/Scheduling/` | When: intensity-rate token bucket (at most 1 h saved, resets daily, ≤2× rate per hour), active hours with a 2-min end margin, gaps inside a session, and rate-matched breaks between sessions. |
 | `RateLimiter` | `Core/Execution/` | Global spacing (2 s), per-host spacing (15 s), per-host rolling hourly cap (60), exponential backoff (throttle 2 min base, block 30 min base, max 6 h), and server `Retry-After` always honored. |
+| `ExecutorRouter` | `Core/Execution/` | Routes actions to WebView2 when available, otherwise HTTP. Switches to HTTP for good after 3 browser crashes in a row. |
+| `PageClassifier` / `NavigationPolicy` | `Core/Execution/` | Shared result classification for both executors; policy for navigations the *page* starts (blocks ad-click endpoints, blocklisted topics and non-web schemes). |
+| `WebView2NoiseExecutor` | `Tray/` | Hidden, muted WebView2 with one isolated profile per persona (`BrowserProfiles`), under `%LOCALAPPDATA%\harvest-this\webview2`. Blocks popups, downloads, permissions, dialogs, autofill and media; dwells and scrolls like a reader; returns to about:blank after each action. Uses the real Edge UA and client hints (module 4: device identity). |
 | `INoiseExecutor` | `Core/Execution/` | Performs an action and classifies the result: Success, Throttled (429/5xx/timeout), Blocked (403/999/CAPTCHA page) or Failed. `HttpNoiseExecutor` sends Edge-like headers (`BrowserIdentity`); a `WebView2NoiseExecutor` goes in Tray because it is Windows-only. |
 | `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. Raises `ActionCompleted`/`Faulted` *after* backoff bookkeeping; subscriber exceptions are contained. |
 | `ActivityLog` / `StatusText` | `Core/Activity/` | In-memory record of recent decoys (500) and today's totals, plus the plain-language status lines for the tray. Decoys only, never persisted (a persisted log waits for encrypted state.db). |
@@ -85,6 +88,14 @@ Averages: Low 12, Medium 60, High 200, Max 500 actions/hour. An unused allowance
 over for at most 1 hour, and no single hour may exceed 2× the rate. A topic switch needs a
 pause of 30 s (Low/Medium), 9 s (High) or 5 s (Max). Activity happens only in active hours
 (07:00–23:00 by default), and each power or network state has its own intensity setting.
+
+### Rate limits and browser page loads
+
+Rate limits apply to each decoy *navigation*: one page load per action, one action at a
+time, never in parallel. A real page load also fetches subresources (CDNs, analytics, ad
+scripts) from other hosts, like any browser visit. Those aren't individually rate-limited.
+Redirect targets that throttle or block us *are* backed off (`ExecutionResult.RespondingHost`).
+Media and fonts are refused, and so is any non-GET document request (no form submissions).
 
 ## Extension points
 

@@ -17,19 +17,6 @@ public sealed class HttpNoiseExecutor(HttpClient http, BrowserIdentity identity,
     /// <summary>Cap per response, to respect bandwidth (guardrail 7). Enough to classify the page.</summary>
     internal const int MaxBodyBytes = 192 * 1024;
 
-    // Markers of challenge/CAPTCHA pages that some engines serve with 200/202.
-    // Phrases from challenge/CAPTCHA interstitials that some engines serve with 200/202. Kept
-    // specific on purpose: a generic word like "captcha" also appears in normal result pages,
-    // and a false match would back off hard from a healthy host.
-    private static readonly string[] ChallengeMarkers =
-    [
-        "/sorry/index",
-        "detected unusual traffic",
-        "verify you are a human",
-        "are you a robot",
-        "anomaly-modal",
-    ];
-
     /// <summary>Creates an HttpClient suited to this executor: decompression, HTTP/2, cookies in memory, timeout.</summary>
     public static HttpClient CreateHttpClient() => new(new SocketsHttpHandler
     {
@@ -57,45 +44,17 @@ public sealed class HttpNoiseExecutor(HttpClient http, BrowserIdentity identity,
                 .ConfigureAwait(false);
 
             var finalUri = response.RequestMessage?.RequestUri ?? action.Target;
-            var respondingHost = string.Equals(finalUri.Host, action.Target.Host, StringComparison.OrdinalIgnoreCase)
-                ? null
-                : finalUri.Host;
             var retryAfter = RetryAfter(response);
             var status = (int)response.StatusCode;
 
-            if (response.StatusCode == HttpStatusCode.Forbidden || status == 999)
+            // Only read the body when it can change the verdict (a 2xx that might be a challenge page).
+            string? body = null;
+            if (response.IsSuccessStatusCode && status != 202)
             {
-                return new ExecutionResult(ExecutionOutcome.Blocked, retryAfter, respondingHost);
+                body = await ReadPrefixAsync(response, token).ConfigureAwait(false);
             }
 
-            if (response.StatusCode == HttpStatusCode.TooManyRequests || status >= 500)
-            {
-                return new ExecutionResult(ExecutionOutcome.Throttled, retryAfter, respondingHost);
-            }
-
-            if (finalUri.AbsolutePath.StartsWith("/sorry", StringComparison.OrdinalIgnoreCase))
-            {
-                return new ExecutionResult(ExecutionOutcome.Blocked, retryAfter, respondingHost);
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                return new ExecutionResult(ExecutionOutcome.Failed, retryAfter, respondingHost);
-            }
-
-            // Consent walls (consent.google.com, guce.yahoo.com) are not results pages.
-            if (respondingHost is not null &&
-                (respondingHost.StartsWith("consent.", StringComparison.OrdinalIgnoreCase) ||
-                 respondingHost.StartsWith("guce.", StringComparison.OrdinalIgnoreCase)))
-            {
-                return new ExecutionResult(ExecutionOutcome.Failed, null, respondingHost);
-            }
-
-            var body = await ReadPrefixAsync(response, token).ConfigureAwait(false);
-            var outcome = LooksLikeChallenge(body) || response.StatusCode == HttpStatusCode.Accepted
-                ? ExecutionOutcome.Blocked
-                : ExecutionOutcome.Success;
-            return new ExecutionResult(outcome, retryAfter, respondingHost);
+            return PageClassifier.Classify(status, action.Target, finalUri, body, retryAfter);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -143,9 +102,6 @@ public sealed class HttpNoiseExecutor(HttpClient http, BrowserIdentity identity,
 
         return request;
     }
-
-    internal static bool LooksLikeChallenge(string body) =>
-        ChallengeMarkers.Any(m => body.Contains(m, StringComparison.OrdinalIgnoreCase));
 
     private TimeSpan? RetryAfter(HttpResponseMessage response)
     {

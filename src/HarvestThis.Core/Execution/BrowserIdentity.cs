@@ -21,6 +21,20 @@ public sealed record BrowserIdentity(int ChromiumMajor, string AcceptLanguage, b
     public string SecChUa =>
         $"\"Microsoft Edge\";v=\"{ChromiumMajor}\", \"Chromium\";v=\"{ChromiumMajor}\", \"Not_A Brand\";v=\"24\"";
 
+    /// <summary>Parses the major version from a browser version string such as "131.0.2903.86" (null if unparseable).</summary>
+    public static int? MajorFromVersionString(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return null;
+        }
+
+        var head = version.Trim().Split('.', ' ')[0];
+        return int.TryParse(head, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var major) && major > 0
+            ? major
+            : null;
+    }
+
     /// <summary>Estimates the current stable Chromium major from the date, so the UA does not go stale.</summary>
     public static int EstimateChromiumMajor(DateOnly today) =>
         AnchorMajor + Math.Max(0, (today.DayNumber - Anchor.DayNumber) / 28);
@@ -37,8 +51,9 @@ public sealed record BrowserIdentity(int ChromiumMajor, string AcceptLanguage, b
         return dash < 0 ? cultureName : $"{cultureName},{cultureName[..dash]};q=0.9";
     }
 
-    public static BrowserIdentity ForHost(TimeProvider time, CultureInfo culture) => new(
-        EstimateChromiumMajor(DateOnly.FromDateTime(time.GetLocalNow().DateTime)),
+    /// <param name="installedEdgeVersion">The WebView2/Edge runtime version on this machine, if known: it wins over the estimate.</param>
+    public static BrowserIdentity ForHost(TimeProvider time, CultureInfo culture, string? installedEdgeVersion = null) => new(
+        MajorFromVersionString(installedEdgeVersion) ?? EstimateChromiumMajor(DateOnly.FromDateTime(time.GetLocalNow().DateTime)),
         AcceptLanguageFor(culture.Name),
         Environment.Is64BitOperatingSystem);
 }

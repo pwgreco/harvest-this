@@ -104,7 +104,7 @@ changes the network behavior.
 For each roadmap milestone, or any non-trivial feature:
 
 1. **Build.** Implement it in small steps, with tests, until `scripts/check.sh` passes.
-2. **Review.** Spawn these reviewers in parallel on the uncommitted diff:
+2. **Review.** Spawn these reviewers in parallel on the uncommitted diff, using the `sonnet` model:
    - `guardrails-reviewer`, always
    - `noise-realism-reviewer`, if the change affects what decoys look like or when they happen
    - a general-purpose agent asked to review the diff for correctness bugs, thread-safety
