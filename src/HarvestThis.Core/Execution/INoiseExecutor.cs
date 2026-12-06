@@ -2,15 +2,26 @@ namespace HarvestThis.Core.Execution;
 
 public enum ExecutionOutcome
 {
+    /// <summary>Got real content (e.g. a results page).</summary>
     Success,
 
-    /// <summary>The host signalled overload (429/5xx); the engine will back off.</summary>
+    /// <summary>The host signalled overload (429/5xx, timeout, connection drop); back off.</summary>
     Throttled,
+
+    /// <summary>The host is refusing us (403, 999, CAPTCHA/challenge page); back off hard.</summary>
+    Blocked,
+
+    /// <summary>Anything else (4xx, DNS failure, consent wall). No backoff, no strike reset.</summary>
     Failed,
 }
+
+/// <param name="Outcome">What happened.</param>
+/// <param name="RetryAfter">Server-requested wait (Retry-After header), if any.</param>
+/// <param name="RespondingHost">Host that produced the final response after redirects, if different.</param>
+public sealed record ExecutionResult(ExecutionOutcome Outcome, TimeSpan? RetryAfter = null, string? RespondingHost = null);
 
 /// <summary>Performs a <see cref="NoiseAction"/>. Never decides what to do, only how.</summary>
 public interface INoiseExecutor
 {
-    Task<ExecutionOutcome> ExecuteAsync(NoiseAction action, CancellationToken cancellationToken);
+    Task<ExecutionResult> ExecuteAsync(NoiseAction action, CancellationToken cancellationToken);
 }

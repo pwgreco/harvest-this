@@ -4,7 +4,16 @@
 
 The repo owner decides these. Agents: raise them, don't settle them silently.
 
-- _None open._ Put new ones here.
+1. **Robots.txt and search endpoints.** Google, Bing and Yahoo disallow `/search` in
+   robots.txt for crawlers. Decoy searches are one-at-a-time user-like navigations, not
+   crawling, and fauxx does the same. Should we accept that explicitly, or limit search
+   noise to WebView2 (M4), where it is ordinary browser navigation?
+2. **Absolute rates on a home IP.** fauxx's Medium (60/hour) works out to ~900 searches a
+   day, far above a human's. That's more noise, but also more risk that engines flag the
+   household IP and show CAPTCHAs to the real user. Options: keep fauxx's rates; treat
+   intensity as a daily mean shaped by a diurnal curve with "away" blocks (proposed for M5);
+   or lower the search share once other modules exist. Until decided, the per-engine cap
+   (60/hour per host) and block backoff limit the damage.
 
 ## Decisions (2026-12-06)
 
@@ -30,17 +39,24 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
 
 ## Milestones
 
+Each milestone goes through the feature loop in CLAUDE.md: build, check, review, fix, commit.
+
 - [x] M0: Scaffold with Core/Tray split, agent setup, HTTP search-query noise, safety
   filter, rate limiter, basic scheduler, tray pause/exit, CI and release workflows
-- [ ] M1: Intensity levels and session-based scheduling (bursts, topic-switch pauses,
-  hourly cap, active hours)
-- [ ] M2: Settings UI (intensity, active hours, modules) persisted to settings.json;
+- [x] M1: Intensity levels (Low 12 / Medium 60 / High 200 / Max 500 actions per hour),
+  session-based scheduling (bursts, topic-switch pauses, hourly cap, active hours), more
+  search engines, intensity menu in the tray
+- [ ] M2: Activity visibility: tray tooltip stats, a Recent Activity window, and a local
+  log file of decoy actions only
+- [ ] M3: Settings UI (intensity, active hours, modules) persisted to settings.json;
   autostart toggle (Run key)
-- [ ] M3: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
-- [ ] M4: Personas and TargetingEngine layers 0 and 3; category-weighted corpora;
-  encrypted state.db (DPAPI)
-- [ ] M5: Search sessions with result clicks (module 1), cookie saturation (module 3),
+- [ ] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
+- [ ] M5: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
+  fauxx query banks; generative queries instead of fixed templates); presence model
+  (diurnal curve, day-to-day variation, away blocks); encrypted state.db (DPAPI)
+- [ ] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
   ad pollution as page views only (module 2)
-- [ ] M6: DNS noise (module 5)
-- [ ] M7: Targeting layers 1–2 (self-report, ad-profile import), app signals (module 6)
-- [ ] M8: Power and metered-network awareness; winget manifest; code signing
+- [ ] M7: DNS noise (module 5)
+- [ ] M8: Targeting layers 1–2 (self-report, ad-profile import), app signals (module 6),
+  effect measurement (compare imported ad profiles over time)
+- [ ] M9: Power and metered-network awareness; winget manifest; code signing

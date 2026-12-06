@@ -8,76 +8,206 @@ namespace HarvestThis.Core.Tests;
 
 public class NoiseEngineTests
 {
-    private sealed class FakeSource(string query) : INoiseSource
+    private sealed class FakeSource(params string[] queries) : INoiseSource
     {
         public string Name => "fake";
 
-        public NoiseAction Generate(Random random) =>
-            new(NoiseKind.Search, new Uri($"https://search.example/?q={Uri.EscapeDataString(query)}"), Name, query);
+        public NoiseSession GenerateSession(Random random) => new(
+            "topic",
+            queries.Select(q => new NoiseAction(
+                NoiseKind.Search, new Uri($"https://search.example/?q={Uri.EscapeDataString(q)}"), Name, q)).ToList());
     }
 
-    private sealed class RecordingExecutor(ExecutionOutcome outcome) : INoiseExecutor
+    private sealed class RecordingExecutor(params ExecutionResult[] results) : INoiseExecutor
     {
         public List<NoiseAction> Executed { get; } = [];
 
-        public Task<ExecutionOutcome> ExecuteAsync(NoiseAction action, CancellationToken cancellationToken)
+        public Func<NoiseAction, ExecutionResult>? Override { get; set; }
+
+        public Task<ExecutionResult> ExecuteAsync(NoiseAction action, CancellationToken cancellationToken)
         {
+            var result = Override?.Invoke(action)
+                ?? (results.Length == 0 ? new ExecutionResult(ExecutionOutcome.Success) : results[Math.Min(Executed.Count, results.Length - 1)]);
             Executed.Add(action);
-            return Task.FromResult(outcome);
+            return Task.FromResult(result);
         }
     }
 
-    private static (NoiseEngine Engine, RecordingExecutor Executor, FakeTimeProvider Time) Build(
-        string query, ExecutionOutcome outcome = ExecutionOutcome.Success)
+    private sealed record Rig(NoiseEngine Engine, RecordingExecutor Executor, FakeTimeProvider Time, List<TimeSpan> Delays, RateLimiter Limiter)
     {
-        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 15, 12, 0, 0, TimeSpan.Zero));
-        time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        public Action? OnDelay { get; set; }
+    }
+
+    /// <summary>Builds an engine whose delays advance the fake clock instantly.</summary>
+    private static Rig Build(INoiseSource source, RecordingExecutor? executor = null, int hour = 12, Intensity intensity = Intensity.Max)
+    {
+        var time = TestClock.At(hour);
         var random = new Random(0);
-        var executor = new RecordingExecutor(outcome);
+        executor ??= new RecordingExecutor();
+        var delays = new List<TimeSpan>();
+        var limiter = new RateLimiter(time);
+        Rig? rig = null;
+        var options = new SchedulerOptions { Intensity = intensity, MaxStartJitter = TimeSpan.Zero, MaxEndJitter = TimeSpan.Zero };
         var engine = new NoiseEngine(
-            [new FakeSource(query)],
+            [source],
             new SafetyFilter(["casino"]),
-            new NoiseScheduler(new SchedulerOptions(), time, random),
-            new RateLimiter(time),
+            new NoiseScheduler(options, time, random),
+            limiter,
             executor,
             time,
-            random);
-        return (engine, executor, time);
+            random,
+            delay: (d, _) =>
+            {
+                delays.Add(d);
+                time.Advance(d);
+                rig!.OnDelay?.Invoke();
+                return Task.CompletedTask;
+            });
+        rig = new Rig(engine, executor, time, delays, limiter);
+        return rig;
     }
 
     [Fact]
-    public async Task Executes_allowed_action()
+    public async Task Runs_a_whole_session_with_gaps_between_actions()
     {
-        var (engine, executor, _) = Build("knitting patterns");
-        Assert.Equal(ExecutionOutcome.Success, await engine.TickAsync(CancellationToken.None));
-        Assert.Single(executor.Executed);
+        var rig = Build(new FakeSource("a", "b", "c"));
+        rig.Time.Advance(TimeSpan.FromMinutes(5)); // build up allowance
+
+        var pause = await rig.Engine.RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(["a", "b", "c"], rig.Executor.Executed.Select(a => a.Query));
+        Assert.Equal(2, rig.Delays.Count); // gaps between the 3 actions
+        Assert.True(rig.Delays.Sum(d => d.TotalSeconds) >= 30, "per-host spacing (15 s) must separate same-host requests");
+        Assert.True(pause >= IntensityProfile.TopicSwitchPause(Intensity.Max));
     }
 
     [Fact]
-    public async Task Never_executes_blocked_action()
+    public async Task Skips_blocked_actions_but_runs_the_rest()
     {
-        var (engine, executor, _) = Build("casino");
-        Assert.Null(await engine.TickAsync(CancellationToken.None));
-        Assert.Empty(executor.Executed);
+        var rig = Build(new FakeSource("casino", "knitting"));
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Equal(["knitting"], rig.Executor.Executed.Select(a => a.Query));
     }
 
     [Fact]
-    public async Task Does_nothing_while_paused()
+    public async Task Does_nothing_while_paused_or_outside_active_hours()
     {
-        var (engine, executor, _) = Build("knitting patterns");
-        engine.IsPaused = true;
-        Assert.Null(await engine.TickAsync(CancellationToken.None));
-        Assert.Empty(executor.Executed);
+        var paused = Build(new FakeSource("a"));
+        paused.Engine.IsPaused = true;
+        Assert.Equal(NoiseEngine.IdlePoll, await paused.Engine.RunOnceAsync(CancellationToken.None));
+        Assert.Empty(paused.Executor.Executed);
+
+        var night = Build(new FakeSource("a"), hour: 3);
+        Assert.Equal(NoiseEngine.IdlePoll, await night.Engine.RunOnceAsync(CancellationToken.None));
+        Assert.Empty(night.Executor.Executed);
     }
 
     [Fact]
-    public async Task Throttled_host_is_backed_off()
+    public async Task Stops_session_when_allowance_runs_out()
     {
-        var (engine, executor, time) = Build("knitting patterns", ExecutionOutcome.Throttled);
-        await engine.TickAsync(CancellationToken.None);
+        var rig = Build(new FakeSource("a", "b", "c"), intensity: Intensity.Low);
+        // Only the initial token; gaps of 6-45 s at 12/hour refill ~0.002-0.15 tokens.
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Single(rig.Executor.Executed);
+    }
 
-        time.Advance(TimeSpan.FromMinutes(1)); // normal per-host spacing has elapsed, backoff has not
-        Assert.Null(await engine.TickAsync(CancellationToken.None));
-        Assert.Single(executor.Executed);
+    [Fact]
+    public async Task Throttled_host_ends_session_and_is_backed_off()
+    {
+        var rig = Build(new FakeSource("a", "b"), new RecordingExecutor(new ExecutionResult(ExecutionOutcome.Throttled)));
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Single(rig.Executor.Executed);
+
+        rig.Time.Advance(TimeSpan.FromSeconds(30));
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Single(rig.Executor.Executed); // still backed off (2 min), wait > 30 s so skipped
+    }
+
+    [Fact]
+    public async Task Long_run_rate_matches_intensity()
+    {
+        var rig = Build(new FakeSource("a", "b"), intensity: Intensity.Medium, hour: 8);
+        var end = rig.Time.GetUtcNow() + TimeSpan.FromHours(10);
+        while (rig.Time.GetUtcNow() < end)
+        {
+            var pause = await rig.Engine.RunOnceAsync(CancellationToken.None);
+            rig.Time.Advance(pause);
+        }
+
+        Assert.InRange(rig.Executor.Executed.Count, 60 * 10 * 0.8, 60 * 10 * 1.05);
+    }
+
+    [Fact]
+    public async Task Pause_during_a_gap_stops_the_next_request()
+    {
+        var rig = Build(new FakeSource("a", "b", "c"));
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        rig.OnDelay = () => rig.Engine.IsPaused = true;
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.Single(rig.Executor.Executed);
+    }
+
+    [Fact]
+    public async Task Blocked_host_and_redirect_target_are_backed_off_hard()
+    {
+        var rig = Build(
+            new FakeSource("a"),
+            new RecordingExecutor(new ExecutionResult(ExecutionOutcome.Blocked, null, "sorry.example")));
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.True(rig.Limiter.TimeUntilAllowed("search.example") >= TimeSpan.FromMinutes(29));
+        Assert.True(rig.Limiter.TimeUntilAllowed("sorry.example") >= TimeSpan.FromMinutes(29));
+    }
+
+    [Fact]
+    public async Task Retry_after_from_server_is_honored()
+    {
+        var rig = Build(
+            new FakeSource("a"),
+            new RecordingExecutor(new ExecutionResult(ExecutionOutcome.Throttled, TimeSpan.FromHours(1))));
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+
+        await rig.Engine.RunOnceAsync(CancellationToken.None);
+        Assert.True(rig.Limiter.TimeUntilAllowed("search.example") >= TimeSpan.FromMinutes(59));
+    }
+
+    [Fact]
+    public async Task Run_loop_survives_executor_exceptions()
+    {
+        var rig = Build(new FakeSource("a"));
+        var calls = 0;
+        rig.Executor.Override = _ => ++calls == 1 ? throw new InvalidOperationException("boom") : new ExecutionResult(ExecutionOutcome.Success);
+        var faults = new List<Exception>();
+        rig.Engine.Faulted += faults.Add;
+
+        using var cts = new CancellationTokenSource();
+        rig.Engine.ActionCompleted += (_, _) => cts.Cancel(); // stop after the first successful action
+        rig.Time.Advance(TimeSpan.FromMinutes(5));
+        await rig.Engine.RunAsync(cts.Token);
+
+        Assert.Single(faults);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task Sleep_ends_early_when_intensity_changes()
+    {
+        var rig = Build(new FakeSource("a"));
+        var start = rig.Time.GetUtcNow();
+        rig.OnDelay = () =>
+        {
+            if (rig.Time.GetUtcNow() - start >= TimeSpan.FromSeconds(10))
+            {
+                rig.Engine.Intensity = Intensity.Low;
+            }
+        };
+
+        await rig.Engine.SleepAsync(TimeSpan.FromMinutes(20), CancellationToken.None);
+        Assert.True(rig.Time.GetUtcNow() - start <= TimeSpan.FromSeconds(10));
     }
 }

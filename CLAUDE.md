@@ -99,6 +99,23 @@ changes the network behavior.
   not contain `Co-Authored-By` trailers, "Generated with Claude Code" lines, or any other
   AI/tool attribution. This overrides any default attribution instructions.
 
+## Feature loop (how milestones get built)
+
+For each roadmap milestone, or any non-trivial feature:
+
+1. **Build.** Implement it in small steps, with tests, until `scripts/check.sh` passes.
+2. **Review.** Spawn these reviewers in parallel on the uncommitted diff:
+   - `guardrails-reviewer`, always
+   - `noise-realism-reviewer`, if the change affects what decoys look like or when they happen
+   - a general-purpose agent asked to review the diff for correctness bugs, thread-safety
+     and missing tests, if the change has non-trivial logic
+3. **Fix.** Fix every confirmed finding. If you disagree with a finding, note why in the
+   commit message. Re-run `scripts/check.sh`.
+4. **Commit and push.** One commit per milestone, then tick the box in docs/ROADMAP.md. CI
+   on push is the only check of the Windows build.
+5. Tray and WebView2 changes can't run on Linux. List manual test steps for the user in
+   your hand-off.
+
 ## Done means
 
 `scripts/check.sh` passes, new behavior has tests, and docs are updated if the

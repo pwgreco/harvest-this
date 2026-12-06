@@ -7,4 +7,5 @@ public enum NoiseKind
 }
 
 /// <summary>One decoy action. Immutable; produced by an <see cref="Sources.INoiseSource"/>.</summary>
-public sealed record NoiseAction(NoiseKind Kind, Uri Target, string SourceName, string? Query = null);
+/// <param name="Referrer">Page this action navigates from, e.g. the previous results page for a refinement.</param>
+public sealed record NoiseAction(NoiseKind Kind, Uri Target, string SourceName, string? Query = null, Uri? Referrer = null);

@@ -33,7 +33,7 @@ Effectiveness depends on two properties:
 
 | # | Module | What it does | Status |
 |---|---|---|---|
-| 1 | Search | Search sessions on Google/Bing/DDG/Yahoo: a query, maybe refinements, 1–2 result clicks, short dwell. Each persona has a usual engine. | Query generation in `SearchQueryNoiseSource`; sessions TODO |
+| 1 | Search | Search sessions on Google/Bing/Yahoo (not DDG, which does not profile): a query, maybe refinements, 1–2 result clicks, short dwell. Each install/persona has a sticky primary engine. | Sessions with narrowing refinements, Referer, sticky primary engine and a rotating topic working set over HTTP (`SearchQueryNoiseSource`); result clicks in M6 |
 | 2 | Ad pollution | **Page views only** of ad-supported pages in a category-weighted crawl list. Never clicks ads, never triggers conversions. Sensitive IAB categories excluded. | TODO |
 | 3 | Cookie saturation | Visits categorized sites in a persona's isolated WebView2 profile to build up tracker cookies, sometimes following 1–3 same-site links (skipping login, cart and account pages). | TODO |
 | 4 | Device identity | A stable, plausible Windows/Edge identity per persona (UA plus matching client hints). No canvas noise or navigator overrides. | TODO |
@@ -51,11 +51,11 @@ Effectiveness depends on two properties:
 | Piece | Location | Responsibility |
 |---|---|---|
 | `NoiseAction` | `Core/NoiseAction.cs` | Immutable description of one decoy action. |
-| `INoiseSource` | `Core/Sources/` | One per module. Produces `NoiseAction`s from a `Random`. No I/O, no clock. |
+| `INoiseSource` | `Core/Sources/` | One per module. Produces a `NoiseSession` (a topic-focused burst of `NoiseAction`s) from a `Random`. No I/O, no clock. |
 | `SafetyFilter` | `Core/Safety/` | Blocks harmful or sensitive terms, harmful domains, and ad-click endpoints. Runs on *every* action. |
-| `NoiseScheduler` | `Core/Scheduling/` | When: exponential gaps, quiet hours, daily budget. To become intensity-based sessions. |
-| `RateLimiter` | `Core/Execution/` | Global and per-host spacing, plus exponential backoff on 429/5xx. |
-| `INoiseExecutor` | `Core/Execution/` | Performs an action. `HttpNoiseExecutor` now; a `WebView2NoiseExecutor` goes in Tray because it is Windows-only. |
+| `NoiseScheduler` | `Core/Scheduling/` | When: intensity-rate token bucket (at most 1 h saved, resets daily, ≤2× rate per hour), active hours with a 2-min end margin, gaps inside a session, and rate-matched breaks between sessions. |
+| `RateLimiter` | `Core/Execution/` | Global spacing (2 s), per-host spacing (15 s), per-host rolling hourly cap (60), exponential backoff (throttle 2 min base, block 30 min base, max 6 h), and server `Retry-After` always honored. |
+| `INoiseExecutor` | `Core/Execution/` | Performs an action and classifies the result: Success, Throttled (429/5xx/timeout), Blocked (403/999/CAPTCHA page) or Failed. `HttpNoiseExecutor` sends Edge-like headers (`BrowserIdentity`); a `WebView2NoiseExecutor` goes in Tray because it is Windows-only. |
 | `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. |
 | `TargetingEngine` | `Core/Targeting/` (TODO) | Category weight map; see below. |
 | Tray | `Tray/` | NotifyIcon, settings UI, WebView2 host, composition root. No decision logic. |

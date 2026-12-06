@@ -2,17 +2,39 @@ namespace HarvestThis.Core.Scheduling;
 
 public sealed record SchedulerOptions
 {
-    /// <summary>Average gap between actions. Actual gaps are randomized around this.</summary>
-    public TimeSpan MeanInterval { get; init; } = TimeSpan.FromMinutes(4);
+    public Intensity Intensity { get; init; } = Intensity.Medium;
 
-    public TimeSpan MinInterval { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Local hour (0-23) when activity may start. Equal start/end means always active.</summary>
+    public int ActiveStartHour { get; init; } = 7;
 
-    public TimeSpan MaxInterval { get; init; } = TimeSpan.FromMinutes(30);
+    /// <summary>Local hour (0-23) when activity stops. Can be lower than start to span midnight.</summary>
+    public int ActiveEndHour { get; init; } = 23;
 
-    /// <summary>Local-time hour when quiet hours start (no activity). Equal start/end disables quiet hours.</summary>
-    public int QuietStartHour { get; init; } = 23;
+    /// <summary>No new actions this close to the end of active hours, as in fauxx.</summary>
+    public TimeSpan EndOfDayMargin { get; init; } = TimeSpan.FromMinutes(2);
 
-    public int QuietEndHour { get; init; } = 7;
+    /// <summary>Each day's actual start is delayed by a random amount up to this, so start times vary.</summary>
+    public TimeSpan MaxStartJitter { get; init; } = TimeSpan.FromMinutes(90);
 
-    public int DailyBudget { get; init; } = 150;
+    /// <summary>Each day's actual end is brought forward by a random amount up to this.</summary>
+    public TimeSpan MaxEndJitter { get; init; } = TimeSpan.FromMinutes(60);
+
+    /// <summary>Median gap between the actions inside one session (lognormal).</summary>
+    public TimeSpan IntraSessionMedian { get; init; } = TimeSpan.FromSeconds(18);
+
+    public double IntraSessionSigma { get; init; } = 0.6;
+
+    public TimeSpan MinIntraSessionGap { get; init; } = TimeSpan.FromSeconds(8);
+
+    public TimeSpan MaxIntraSessionGap { get; init; } = TimeSpan.FromSeconds(90);
+
+    internal void Validate()
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ActiveStartHour);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ActiveStartHour, 23);
+        ArgumentOutOfRangeException.ThrowIfNegative(ActiveEndHour);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ActiveEndHour, 23);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(EndOfDayMargin, TimeSpan.FromHours(1));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(MinIntraSessionGap, MaxIntraSessionGap);
+    }
 }
