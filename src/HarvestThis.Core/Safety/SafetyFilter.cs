@@ -1,8 +1,15 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
 namespace HarvestThis.Core.Safety;
 
 /// <summary>
 /// Last line of defence for guardrails 1 and 5 (see CLAUDE.md): rejects actions touching
 /// blocklisted topics or ad-click endpoints. Every generated action must pass through this.
+/// Three lists: whole words (<c>blocklist.txt</c>), phrases matched as substrings
+/// (<c>harmful_phrases.txt</c> from fauxx, <c>sensitive_phrases.txt</c>), and regular expressions
+/// (<c>harmful_patterns.txt</c> from fauxx). Text is NFKC-normalized and zero-width characters
+/// are removed before matching, so fullwidth or split-up spellings don't slip through.
 /// </summary>
 public sealed class SafetyFilter
 {
@@ -17,13 +24,34 @@ public sealed class SafetyFilter
 
     private static readonly string[] AdPathFragments = ["/aclk", "/pagead/", "/adclick"];
 
-    private readonly HashSet<string> _blockedTerms;
+    private static readonly char[] Separators = [' ', '+', '/', '?', '&', '=', '-', '_', '.', ',', '\t'];
 
+    private readonly HashSet<string> _blockedTerms;
+    private readonly string[] _phrases;
+    private readonly Regex[] _patterns;
+
+    /// <param name="blockedTerms">Whole-word terms. Null: the embedded lists (words, phrases and patterns).</param>
     public SafetyFilter(IEnumerable<string>? blockedTerms = null)
     {
         _blockedTerms = new HashSet<string>(
-            blockedTerms ?? EmbeddedData.ReadLines("blocklist.txt"),
-            StringComparer.OrdinalIgnoreCase);
+            (blockedTerms ?? EmbeddedData.ReadLines("blocklist.txt")).Select(Normalize),
+            StringComparer.Ordinal);
+        if (blockedTerms is null)
+        {
+            _phrases = EmbeddedData.ReadLines("harmful_phrases.txt")
+                .Concat(EmbeddedData.ReadLines("sensitive_phrases.txt"))
+                .Select(p => Joined(Normalize(p)))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            _patterns = EmbeddedData.ReadLines("harmful_patterns.txt")
+                .Select(p => new Regex(p, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
+                .ToArray();
+        }
+        else
+        {
+            _phrases = [];
+            _patterns = [];
+        }
     }
 
     public bool IsAllowed(NoiseAction action)
@@ -40,10 +68,63 @@ public sealed class SafetyFilter
         }
 
         // Host labels count too: a redirect to casino.example.com must be caught even with an empty path.
-        var text = $"{action.Query} {action.Target.Host} {Uri.UnescapeDataString(action.Target.PathAndQuery)}";
-        var words = text.Split(
-            [' ', '+', '/', '?', '&', '=', '-', '_', '.', ','],
-            StringSplitOptions.RemoveEmptyEntries);
-        return !words.Any(_blockedTerms.Contains);
+        return IsAllowedText($"{action.Query} {action.Target.Host} {Uri.UnescapeDataString(action.Target.PathAndQuery)}");
+    }
+
+    /// <summary>Checks free text (a query, a corpus line) against the word, phrase and pattern lists.</summary>
+    public bool IsAllowedText(string text)
+    {
+        var normalized = Normalize(text);
+        var words = normalized.Split(Separators, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Any(_blockedTerms.Contains))
+        {
+            return false;
+        }
+
+        var joined = " " + string.Join(' ', words) + " ";
+        if (_phrases.Any(p => joined.Contains(p, StringComparison.Ordinal) || normalized.Contains(p, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        try
+        {
+            return !_patterns.Any(p => p.IsMatch(normalized));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false; // fail closed: an unmatchable pattern blocks rather than lets through
+        }
+    }
+
+    private static string Joined(string phrase) =>
+        string.Join(' ', phrase.Split(Separators, StringSplitOptions.RemoveEmptyEntries));
+
+    private static string Normalize(string text)
+    {
+        string folded;
+        try
+        {
+            folded = text.Normalize(NormalizationForm.FormKC);
+        }
+        catch (ArgumentException)
+        {
+            folded = text; // invalid UTF-16 (lone surrogate): match on the raw text
+        }
+
+        var sb = new StringBuilder(folded.Length);
+        foreach (var c in folded)
+        {
+            if (c is '\u00ad' or '\u180e' or '\ufeff' || c is >= '\u200b' and <= '\u200f' || c is >= '\u202a' and <= '\u202e' || c is >= '\u2060' and <= '\u2064')
+            {
+                continue;
+            }
+
+            // Fullwidth ASCII (U+FF01-FF5E) folded by hand too: Normalize is a no-op under invariant globalization.
+            var ch = c is >= '\uff01' and <= '\uff5e' ? (char)(c - 0xfee0) : c;
+            sb.Append(char.ToLowerInvariant(ch));
+        }
+
+        return sb.ToString();
     }
 }

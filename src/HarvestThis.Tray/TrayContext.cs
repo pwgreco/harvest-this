@@ -6,6 +6,7 @@ using HarvestThis.Core.Safety;
 using HarvestThis.Core.Scheduling;
 using HarvestThis.Core.Settings;
 using HarvestThis.Core.Sources;
+using HarvestThis.Core.Targeting;
 
 namespace HarvestThis.Tray;
 
@@ -16,6 +17,8 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem _stateItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _todayItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _lastItem = new() { Enabled = false };
+    private readonly ToolStripMenuItem _personaItem = new() { Enabled = false };
+    private readonly PersonaRotation _personas;
     private readonly ToolStripMenuItem _pauseItem;
     private readonly ToolStripMenuItem _intensityMenu;
     private readonly NoiseEngine _engine;
@@ -63,12 +66,21 @@ internal sealed class TrayContext : ApplicationContext
             _startupWarnings.Add(RuntimeMissingWarning);
         }
 
+        // Layer 0 (popularity) x layer 3 (persona) aim the search source. Personas live in memory
+        // until the encrypted state.db lands (M5c), so for now a restart starts a new persona.
+        _personas = new PersonaRotation(new PersonaGenerator(), time, new Random());
+        var targeting = new TargetingEngine(_personas, time);
+
         _executor = new ExecutorRouter(_browser ?? (INoiseExecutor)http, http, () => _browser is not null);
         _executor.PreferredFailed += ex => _log?.RecordFault(new InvalidOperationException($"Browser decoy failed, used HTTP instead: {ex.Message}", ex));
         _engine = new NoiseEngine(
             sources:
             [
-                new SearchQueryNoiseSource(random),
+                new SearchQueryNoiseSource(
+                    // Seeded per Windows user and machine so the primary engine survives restarts (never leaves the PC).
+                    new Random(StableHash.Of(Environment.MachineName + "|" + Environment.UserName)),
+                    targeting,
+                    new QueryBank(safety)),
             ],
             safety: safety,
             // The scheduler gets its own Random: the UI thread can reach it via the Intensity setter.
@@ -111,6 +123,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(_stateItem);
         menu.Items.Add(_todayItem);
         menu.Items.Add(_lastItem);
+        menu.Items.Add(_personaItem);
         menu.Items.Add(new ToolStripSeparator());
         _boldFont = new Font(menu.Font, FontStyle.Bold);
         menu.Items.Add(new ToolStripMenuItem("Recent activity…", null, (_, _) => ShowActivity()) { Font = _boldFont });
@@ -198,6 +211,7 @@ internal sealed class TrayContext : ApplicationContext
         _stateItem.Text = $"Status: {StateText()} · {_engine.Intensity}";
         _todayItem.Text = StatusText.TodayLine(today);
         _lastItem.Text = StatusText.LastLine(last, now);
+        _personaItem.Text = StatusText.PersonaLine(_personas.Current);
         _icon.Text = StatusText.Tooltip(StateText(), _engine.Intensity, today, last, now);
         _activityForm?.RefreshView();
     }

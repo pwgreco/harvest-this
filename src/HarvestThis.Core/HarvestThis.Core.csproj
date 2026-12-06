@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\*.txt" LogicalName="HarvestThis.Core.Data.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Data\queries\*.txt" LogicalName="HarvestThis.Core.Data.queries.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

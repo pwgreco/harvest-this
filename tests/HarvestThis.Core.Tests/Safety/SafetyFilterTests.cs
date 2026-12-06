@@ -39,3 +39,26 @@ public class SafetyFilterTests
     public void Allows_benign_query() =>
         Assert.True(new SafetyFilter().IsAllowed(Search("sourdough baking tips")));
 }
+
+public class SafetyFilterListTests
+{
+    [Theory]
+    [InlineData("how to make a pipe bomb")]
+    [InlineData("call 988 now")]
+    [InlineData("suicidal thoughts")]
+    [InlineData("best weight loss plan")]
+    [InlineData("co-parenting schedule ideas")]
+    [InlineData("type 2 diabetes recipes")]
+    [InlineData("best church near downtown")]
+    [InlineData("ｂｏｍｂ")] // fullwidth
+    [InlineData("sui​cide")] // zero-width space
+    public void Blocks_harmful_and_sensitive_text(string text) =>
+        Assert.False(new SafetyFilter().IsAllowedText(text), text);
+
+    [Theory]
+    [InlineData("best hiking boots for beginners")]
+    [InlineData("how to repot a monstera")]
+    [InlineData("used car buying checklist")]
+    public void Allows_benign_text(string text) =>
+        Assert.True(new SafetyFilter().IsAllowedText(text), text);
+}

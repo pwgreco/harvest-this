@@ -1,69 +1,72 @@
+// Search refinement ideas and the query-bank approach come from fauxx
+// (https://github.com/digital-grease/fauxx), copyright the fauxx authors, AGPL-3.0. See THIRD_PARTY_NOTICES.md.
+
+using HarvestThis.Core.Targeting;
+
 namespace HarvestThis.Core.Sources;
 
 /// <summary>
-/// Search sessions modeled on how people search. Each install has a sticky primary engine (most
-/// sessions go there). Topics come from a small rotating working set, Zipf-weighted, so the day
-/// revisits a few interests instead of jumping randomly across the whole list. A session opens
-/// with a short query and sometimes narrows it with one or two refinements. Refinements carry the
-/// previous results page as Referer. Exact queries don't repeat within the recent-history window.
+/// Search sessions modeled on how people search, aimed by the <see cref="ITargeting"/> weights.
+/// <list type="bullet">
+/// <item>The install has one sticky primary engine (most sessions go there). It doesn't change
+/// with the persona: a real person keeps their engine for years.</item>
+/// <item>Categories come from a small working set drawn by target weight, with at least two of
+/// the persona's interests in it, Zipf-weighted with the interests first. The set rotates every
+/// 25–60 sessions and when the persona changes.</item>
+/// <item>Queries start from a line in the category's bank (ported from fauxx), reshaped by
+/// <see cref="QueryShaper"/> into what people type. The public corpus never goes out verbatim
+/// as a rule. Follow-ups reformulate the opener or move to a related line, and carry the previous
+/// results page as Referer. Exact queries don't repeat within the recent window.</item>
+/// </list>
 /// </summary>
 /// <remarks>
-/// Stateful but still pure: no I/O or clock, and all randomness comes from the supplied
-/// <see cref="Random"/>. Only the engine thread should call it.
+/// Stateful but pure: no I/O, and all randomness comes from the supplied <see cref="Random"/>.
+/// Only the engine thread should call <see cref="GenerateSession"/>.
 /// </remarks>
 public sealed class SearchQueryNoiseSource : INoiseSource
 {
-    internal const int WorkingSetSize = 6;
-    internal const int SessionsPerWorkingSet = 40;
+    internal const int WorkingSetSize = 4;
+    internal const int MinInterestSlots = 2;
+    internal const int MinSessionsPerWorkingSet = 25;
+    internal const int MaxSessionsPerWorkingSet = 60;
     internal const int RecentQueryMemory = 400;
     internal const double PrimaryEngineShare = 0.85;
+    internal const double ReformulateShare = 0.65;
 
-    // Openers: how a search usually starts. Repeats weight the bare topic.
-    private static readonly string[] Openers =
+    // Categories where shopping-style modifiers ("best", "reviews", "price") fit.
+    private static readonly HashSet<Category> ShoppingCategories =
     [
-        "{0}", "{0}", "{0}", "{0}", "{0}",
-        "best {0}",
-        "{0} for beginners",
-        "how to get into {0}",
-        "history of {0}",
+        Category.Automotive, Category.Beauty, Category.Cooking, Category.Crafts, Category.Fashion,
+        Category.Fitness, Category.Gaming, Category.HomeImprovement, Category.Music,
+        Category.OutdoorRecreation, Category.Pets, Category.Technology, Category.Travel,
     ];
 
-    // Refinements add specificity to the opener and work with any noun-phrase topic.
-    private static readonly string[] Refinements =
-    [
-        "{0} tips",
-        "{0} for beginners",
-        "{0} guide",
-        "{0} ideas",
-        "{0} reddit",
-        "{0} youtube",
-        "{0} books",
-        "{0} mistakes to avoid",
-        "{0} explained",
-        "{0} inspiration",
-        "best {0} books",
-        "{0} beginner guide",
-    ];
-
-    private readonly IReadOnlyList<string> _topics;
+    private readonly ITargeting _targeting;
+    private readonly QueryBank _bank;
     private readonly IReadOnlyList<SearchEngine> _engines;
     private readonly SearchEngine _primary;
     private readonly List<SearchEngine> _secondary;
     private readonly Queue<string> _recentQueries = new();
     private readonly HashSet<string> _recentSet = new(StringComparer.OrdinalIgnoreCase);
-    private List<string> _workingSet = [];
+    private List<Category> _workingSet = [];
+    private string? _workingSetPersona;
     private int _sessionsOnWorkingSet;
+    private int _workingSetLength;
 
-    /// <param name="random">Picks this install's primary engine.</param>
+    /// <param name="installRandom">
+    /// Picks this install's primary engine. Seed it with something stable per install so the
+    /// engine survives restarts.
+    /// </param>
+    /// <param name="targeting">Persona and category weights.</param>
+    /// <param name="bank">Queries per category.</param>
     /// <param name="engines">Engines to use; defaults to <see cref="SearchEngine.Defaults"/>.</param>
-    /// <param name="topics">Topics to draw from; defaults to the embedded Data/topics.txt.</param>
-    public SearchQueryNoiseSource(Random random, IReadOnlyList<SearchEngine>? engines = null, IReadOnlyList<string>? topics = null)
+    public SearchQueryNoiseSource(Random installRandom, ITargeting targeting, QueryBank bank, IReadOnlyList<SearchEngine>? engines = null)
     {
+        _targeting = targeting;
+        _bank = bank;
         _engines = engines ?? SearchEngine.Defaults;
         ArgumentOutOfRangeException.ThrowIfZero(_engines.Count);
-        _topics = topics ?? EmbeddedData.ReadLines("topics.txt");
-        ArgumentOutOfRangeException.ThrowIfZero(_topics.Count);
-        _primary = PickWeighted(random, _engines, e => e.PrimaryWeight);
+        _primary = Weighted.Pick(installRandom, _engines, e => e.PrimaryWeight);
         _secondary = _engines.Where(e => !ReferenceEquals(e, _primary)).ToList();
     }
 
@@ -73,25 +76,33 @@ public sealed class SearchQueryNoiseSource : INoiseSource
 
     public NoiseSession GenerateSession(Random random)
     {
+        var target = _targeting.Current();
         var engine = _secondary.Count == 0 || random.NextDouble() < PrimaryEngineShare
             ? _primary
             : _secondary[random.Next(_secondary.Count)];
 
-        // 50% a single query, 35% one refinement, 15% two refinements.
+        // 50% a single query, 35% one follow-up, 15% two follow-ups.
         var roll = random.NextDouble();
         var count = roll < 0.50 ? 1 : roll < 0.85 ? 2 : 3;
 
-        var queries = new List<string>(count);
-        var (topic, opener) = NextTopicWithFreshOpener(random);
-        if (opener is null)
+        var (category, opener) = NextCategoryWithFreshQuery(target, random);
+        if (opener is not { } first)
         {
-            return new NoiseSession(topic, []); // every topic was searched recently (tiny corpora only)
+            return new NoiseSession(category.Label(), []); // every query was searched recently (tiny banks only)
         }
 
-        queries.Add(opener);
-        while (queries.Count < count && PickFresh(random, Refinements, topic, queries) is { } refinement)
+        var queries = new List<string> { first.Query };
+        var current = first;
+        while (queries.Count < count && FollowUp(category, current, target.Year, queries, random) is { } next)
         {
-            queries.Add(refinement);
+            queries.Add(next.Query);
+            current = next;
+        }
+
+        // Almost everyone types in lower case; a few personas keep the corpus's capitals.
+        if (target.Persona is not { } persona || StableHash.Of(persona.Id) % 25 != 0)
+        {
+            queries = queries.Select(q => q.ToLowerInvariant()).ToList();
         }
 
         var actions = new List<NoiseAction>(queries.Count);
@@ -100,65 +111,107 @@ public sealed class SearchQueryNoiseSource : INoiseSource
         {
             Remember(query);
             var url = engine.BuildUrl(query, NewGuid(random));
-            actions.Add(new NoiseAction(NoiseKind.Search, url, Name, query, previous, ResultsDwell(random)));
+            actions.Add(new NoiseAction(NoiseKind.Search, url, Name, query, previous, ResultsDwell(random), target.Persona?.Id));
             previous = url;
         }
 
-        return new NoiseSession(topic, actions);
+        return new NoiseSession(category.Label(), actions);
     }
 
     /// <summary>
-    /// Picks a topic (Zipf over the working set) that still has a fresh opener. It falls back to the
-    /// other working-set topics, then to refinement phrasings, and rotates the working set early if
-    /// all of it was searched recently.
+    /// Picks a category (Zipf over the working set) that still has a fresh query, falling back to
+    /// the rest of the working set, and rotates the set early if all of it was searched recently.
     /// </summary>
-    private (string Topic, string? Opener) NextTopicWithFreshOpener(Random random)
+    private (Category Category, (string Line, string Query)? Query) NextCategoryWithFreshQuery(TargetingSnapshot target, Random random)
     {
-        if (_workingSet.Count == 0 || _sessionsOnWorkingSet >= SessionsPerWorkingSet)
+        if (_workingSet.Count == 0 || _sessionsOnWorkingSet >= _workingSetLength || _workingSetPersona != target.Persona?.Id)
         {
-            RotateWorkingSet(random);
+            RotateWorkingSet(target, random);
         }
 
         _sessionsOnWorkingSet++;
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            // Zipf: the k-th topic of the working set has weight 1/k. Try the weighted pick first.
-            var first = PickWeighted(random, Enumerable.Range(0, _workingSet.Count).ToList(), k => 1.0 / (k + 1));
+            var first = Weighted.Pick(random, Enumerable.Range(0, _workingSet.Count).ToList(), k => 1.0 / (k + 1));
             var order = new[] { first }.Concat(Enumerable.Range(0, _workingSet.Count).Where(k => k != first));
             foreach (var k in order)
             {
-                var topic = _workingSet[k];
-                if ((PickFresh(random, Openers, topic, []) ?? PickFresh(random, Refinements, topic, [])) is { } opener)
+                if (FreshQuery(_workingSet[k], target.Year, [], random) is { } query)
                 {
-                    return (topic, opener);
+                    return (_workingSet[k], query);
                 }
             }
 
-            RotateWorkingSet(random);
+            RotateWorkingSet(target, random);
         }
 
         return (_workingSet[0], null);
     }
 
-    private void RotateWorkingSet(Random random)
+    private void RotateWorkingSet(TargetingSnapshot target, Random random)
     {
-        _workingSet = _topics.OrderBy(_ => random.Next()).Take(WorkingSetSize).ToList();
+        var pool = Categories.All.Where(c => _bank.For(c).Count > 0).ToList();
+        var set = new List<Category>();
+
+        // At least two of the persona's interests, in a random order, lead the set (Zipf favours them).
+        var interests = target.Persona?.Interests.Where(pool.Contains).ToList() ?? [];
+        while (set.Count < MinInterestSlots && interests.Count > 0)
+        {
+            var pick = Weighted.Pick(random, interests, c => target.Weights.GetValueOrDefault(c));
+            set.Add(pick);
+            interests.Remove(pick);
+            pool.Remove(pick);
+        }
+
+        while (set.Count < WorkingSetSize && pool.Count > 0)
+        {
+            var pick = Weighted.Pick(random, pool, c => target.Weights.GetValueOrDefault(c));
+            set.Add(pick);
+            pool.Remove(pick);
+        }
+
+        _workingSet = set.Count > 0 ? set : [Categories.All[0]];
+        _workingSetPersona = target.Persona?.Id;
         _sessionsOnWorkingSet = 0;
+        _workingSetLength = random.Next(MinSessionsPerWorkingSet, MaxSessionsPerWorkingSet + 1);
     }
 
-    private string? PickFresh(Random random, string[] templates, string topic, List<string> already)
+    private (string Line, string Query)? FreshQuery(Category category, int year, List<string> already, Random random)
     {
-        foreach (var template in templates.OrderBy(_ => random.Next()))
+        var bank = _bank.For(category);
+        for (var i = 0; i < Math.Min(40, bank.Count * 2); i++)
         {
-            var query = string.Format(null, template, topic);
-            if (!_recentSet.Contains(query) && !already.Contains(query, StringComparer.OrdinalIgnoreCase))
+            var line = QueryBank.Resolve(bank[random.Next(bank.Count)], year);
+            var query = QueryShaper.Shape(line, random);
+            if (IsFresh(query, already))
             {
-                return query;
+                return (line, query);
             }
         }
 
         return null;
     }
+
+    /// <summary>A reformulation of the current query, or a related line from the same bank.</summary>
+    private (string Line, string Query)? FollowUp(Category category, (string Line, string Query) current, int year, List<string> already, Random random)
+    {
+        if (random.NextDouble() < ReformulateShare)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                if (QueryShaper.Reformulate(current.Line, current.Query, ShoppingCategories.Contains(category), random) is { } query
+                    && IsFresh(query, already))
+                {
+                    return (current.Line, query);
+                }
+            }
+        }
+
+        return FreshQuery(category, year, already, random);
+    }
+
+    private bool IsFresh(string query, List<string> already) =>
+        !_recentSet.Contains(query) && !already.Contains(query, StringComparer.OrdinalIgnoreCase);
 
     private void Remember(string query)
     {
@@ -194,21 +247,5 @@ public sealed class SearchQueryNoiseSource : INoiseSource
         Span<byte> bytes = stackalloc byte[16];
         random.NextBytes(bytes);
         return new Guid(bytes);
-    }
-
-    private static T PickWeighted<T>(Random random, IReadOnlyList<T> items, Func<T, double> weight)
-    {
-        var total = items.Sum(weight);
-        var roll = random.NextDouble() * total;
-        foreach (var item in items)
-        {
-            roll -= weight(item);
-            if (roll < 0)
-            {
-                return item;
-            }
-        }
-
-        return items[^1];
     }
 }

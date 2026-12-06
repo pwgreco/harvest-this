@@ -33,7 +33,7 @@ Effectiveness depends on two properties:
 
 | # | Module | What it does | Status |
 |---|---|---|---|
-| 1 | Search | Search sessions on Google/Bing/Yahoo (not DDG, which does not profile): a query, maybe refinements, 1–2 result clicks, short dwell. Each install/persona has a sticky primary engine. | Sessions with narrowing refinements, Referer, sticky primary engine and a rotating topic working set over HTTP (`SearchQueryNoiseSource`); result clicks in M6 |
+| 1 | Search | Search sessions on Google/Bing/Yahoo (not DDG, which does not profile): a query, maybe refinements, 1–2 result clicks, short dwell. Each install/persona has a sticky primary engine. | Sessions seeded from fauxx's category query banks and reshaped into typed-style keywords (`QueryShaper`), aimed by the targeting engine. Follow-ups are reformulations or related queries and carry a Referer. A sticky per-install engine; a rotating category working set that always includes persona interests (`SearchQueryNoiseSource`, `QueryBank`). Result clicks in M6 |
 | 2 | Ad pollution | **Page views only** of ad-supported pages in a category-weighted crawl list. Never clicks ads, never triggers conversions. Sensitive IAB categories excluded. | TODO |
 | 3 | Cookie saturation | Visits categorized sites in a persona's isolated WebView2 profile to build up tracker cookies, sometimes following 1–3 same-site links (skipping login, cart and account pages). | TODO |
 | 4 | Device identity | A stable, plausible Windows/Edge identity per persona (UA plus matching client hints). No canvas noise or navigator overrides. | WebView2 sends the real Edge identity; the HTTP fallback's UA uses the installed Edge major version |
@@ -52,7 +52,7 @@ Effectiveness depends on two properties:
 |---|---|---|
 | `NoiseAction` | `Core/NoiseAction.cs` | Immutable description of one decoy action. |
 | `INoiseSource` | `Core/Sources/` | One per module. Produces a `NoiseSession` (a topic-focused burst of `NoiseAction`s) from a `Random`. No I/O, no clock. |
-| `SafetyFilter` | `Core/Safety/` | Blocks harmful or sensitive terms, harmful domains, and ad-click endpoints. Runs on *every* action. |
+| `SafetyFilter` | `Core/Safety/` | Blocks harmful or sensitive terms (whole words, phrases and regexes, after NFKC and zero-width folding), harmful domains, and ad-click endpoints. Runs on *every* action and on every corpus line. |
 | `NoiseScheduler` | `Core/Scheduling/` | When: intensity-rate token bucket (at most 1 h saved, resets daily, ≤2× rate per hour), active hours with a 2-min end margin, gaps inside a session, and rate-matched breaks between sessions. |
 | `RateLimiter` | `Core/Execution/` | Global spacing (2 s), per-host spacing (15 s), per-host rolling hourly cap (60), exponential backoff (throttle 2 min base, block 30 min base, max 6 h), and server `Retry-After` always honored. |
 | `ExecutorRouter` | `Core/Execution/` | Routes actions to WebView2 when available, otherwise HTTP. Switches to HTTP for good after 3 browser crashes in a row. |
@@ -61,7 +61,8 @@ Effectiveness depends on two properties:
 | `INoiseExecutor` | `Core/Execution/` | Performs an action and classifies the result: Success, Throttled (429/5xx/timeout), Blocked (403/999/CAPTCHA page) or Failed. `HttpNoiseExecutor` sends Edge-like headers (`BrowserIdentity`); a `WebView2NoiseExecutor` goes in Tray because it is Windows-only. |
 | `NoiseEngine` | `Core/NoiseEngine.cs` | The loop that wires everything together. Started and paused by the Tray. Raises `ActionCompleted`/`Faulted` *after* backoff bookkeeping; subscriber exceptions are contained. |
 | `ActivityLog` / `StatusText` | `Core/Activity/` | In-memory record of recent decoys (500) and today's totals, plus the plain-language status lines for the tray. Decoys only, never persisted (a persisted log waits for encrypted state.db). |
-| `TargetingEngine` | `Core/Targeting/` (TODO) | Category weight map; see below. |
+| `TargetingEngine` / `PersonaRotation` / `PersonaGenerator` | `Core/Targeting/` | Category weight map from layers 0 and 3 (see below); the live persona, whose id picks the isolated browser profile. |
+| `QueryBank` | `Core/Sources/` | fauxx's English query banks per `Category` (`Data/queries/`), re-filtered through `SafetyFilter` on load; `$YEAR$` resolves to the current year. |
 | `AppSettings` / `SettingsStore` / `SettingsApplier` | `Core/Settings/` | Non-sensitive settings (intensity, active hours, enabled modules, autostart, paused) as JSON in `%APPDATA%\harvest-this\settings.json`. Atomic writes; a corrupt file is set aside as `.bad`; values are sanitized on load. `IAutostart` abstracts start-with-Windows. |
 | Tray | `Tray/` | NotifyIcon, Settings and Recent Activity windows, `RunKeyAutostart` (HKCU Run key), WebView2 host, composition root. No decision logic. |
 
@@ -81,6 +82,26 @@ clamped at a minimum of 0.001:
 
 Never model sensitive attributes (race, religion, sexuality, gender identity, disability,
 politics) in rules.
+
+**Built so far (M5b): layers 0 and 3.**
+- **Categories:** 25 of fauxx's 32. MEDICAL, LEGAL, POLITICS, RELATIONSHIPS_DATING,
+  WELLNESS_ALTERNATIVE, MILITARY_DEFENSE and PARENTING are dropped under guardrail 5.
+  Parenting is dropped because it plants new-baby and family-breakdown signals.
+- **Layer 0:** the square root of each category's share of web visits, scaled to average 1,
+  with a floor of 0.1.
+- **Layer 3:** a persona's interests weigh 1.79 and the rest 0.345. These are fauxx's numbers.
+- **Personas:**
+  - Built from fauxx's templates: age range, profession, region and 2–3 interests.
+    Templates whose archetype encodes a sensitive attribute are dropped, and archetype names
+    are never shown.
+  - Up to 2 more interests are drawn by popularity, with at most 5 in total.
+  - A new persona may share at most 60% of its traits with the previous one.
+- **Final mix:** the product of the layers, normalized, with a floor of 0.1% per category.
+- **Not ported yet:**
+  - fauxx's staggered per-channel adoption. We have only one channel so far.
+  - Joint sampling of demographics.
+- **Persistence:** personas stay in memory until M5c, so for now a restart starts a new
+  persona.
 
 ### Intensity and presence
 
@@ -132,7 +153,9 @@ Media and fonts are refused, and so is any non-GET document request (no form sub
 ## Testing strategy
 
 - Sources: seeded `Random`. Assert on shape and distribution, and that all output passes
-  `SafetyFilter`.
+  `SafetyFilter`. Every shipped query bank line must pass it too.
+- Corpora ported from fauxx are regenerated with `scripts/import-fauxx-data.py <fauxx checkout>`.
+  Update the commit in THIRD_PARTY_NOTICES.md when you rerun it.
 - Scheduler, rate limiter and engine: `FakeTimeProvider`. Advance time and assert what fires.
 - Executors: a fake `HttpMessageHandler`. Tests never touch the real network.
 - WebView2/Tray: manual testing on Windows. Describe the steps in the PR.

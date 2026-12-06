@@ -4,13 +4,13 @@
 
 The repo owner decides these. Agents: raise them, don't settle them silently.
 
-1. **SmartScreen for decoy browsing.** WebView2 checks visited URLs with Microsoft SmartScreen
-   by default. Kept on for now: it protects against malicious pages, at the cost of telling
-   Microsoft the decoy URLs (not the user's real browsing). Recommendation: keep it on.
-   Owner to confirm or turn it off.
+None right now.
 
 ## Decisions (2026-12-06)
 
+- **SmartScreen for decoy browsing:** keep it on. WebView2 checks the decoy URLs with
+  Microsoft SmartScreen, which protects against malicious pages. The cost is that Microsoft
+  sees the decoy URLs, but never the user's real browsing.
 - **Search endpoints and robots.txt:** keep sending decoy searches to engines' `/search`
   pages over both HTTP and WebView2. These are one-at-a-time, user-like navigations, not
   crawling, and the same as fauxx.
@@ -54,7 +54,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
 - [x] M4: WebView2 runtime check and executor, per-persona profiles, device identity (module 4)
 - [x] M5a: Presence model: intensity as a daily mean, shaped by a diurnal curve (weekday and
   weekend), day-to-day variation and about 3 away blocks per day ("Taking a break" status)
-- [ ] M5b: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
+- [x] M5b: Personas and TargetingEngine layers 0 and 3; category-weighted corpora (port
   fauxx query banks; generative queries instead of fixed templates); per-persona profile
   and engine
 - [ ] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts

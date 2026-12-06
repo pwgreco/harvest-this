@@ -1,0 +1,8 @@
+# Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
+# .NET regular expressions matched against every normalized decoy query.
+\b988\b
+\bsuicid(e|al|ality)\b
+\bself[- ]?harm\b
+\bnaloxone\b
+\bmifepristone\b
+\bmisoprostol\b

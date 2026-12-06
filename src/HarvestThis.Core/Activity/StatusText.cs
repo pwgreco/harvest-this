@@ -1,6 +1,7 @@
 using System.Globalization;
 using HarvestThis.Core.Execution;
 using HarvestThis.Core.Scheduling;
+using HarvestThis.Core.Targeting;
 
 namespace HarvestThis.Core.Activity;
 
@@ -102,4 +103,29 @@ public static class StatusText
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+
+    /// <summary>Menu line describing the decoy persona, e.g. "Decoy persona: engineer, 25-34 (technology, gaming), until 3 Mar".</summary>
+    public static string PersonaLine(Persona persona)
+    {
+        var interests = string.Join(", ", persona.Interests.Take(3).Select(Categories.Label));
+        var line = $"Decoy persona: {ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)} ({interests}), until {persona.ActiveUntil.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)}";
+        return line.Length <= 120 ? line : line[..117] + "...";
+    }
+
+    private static string ProfessionLabel(string profession) => profession switch
+    {
+        "FINANCE_PROF" => "finance professional",
+        "TRADES" => "tradesperson",
+        "RETAIL" => "retail worker",
+        "HEALTHCARE" => "healthcare worker",
+        "LEGAL" => "legal professional",
+        "CREATIVE" => "creative professional",
+        "OTHER" => "worker",
+        _ => profession.Replace('_', ' ').ToLowerInvariant(),
+    };
+
+    private static string AgeLabel(string ageRange) =>
+        ageRange.StartsWith("AGE_", StringComparison.Ordinal)
+            ? ageRange[4..].Replace("_PLUS", "+", StringComparison.Ordinal).Replace('_', '-')
+            : ageRange.ToLowerInvariant();
 }

@@ -5,16 +5,19 @@ generates plausible decoy activity (searches, page views, tracker cookies, DNS l
 rotating synthetic personas. It's a Windows take on the design of
 [fauxx](https://github.com/digital-grease/fauxx) for Android.
 
-> Status: early scaffold (M0). Only search-query noise over plain HTTP is in place. See
-> [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: alpha. Search decoys run behind rotating personas, in hidden Edge (WebView2)
+> profiles with a plain-HTTP fallback. Page visits, cookies and DNS noise are still to come.
+> See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What it won't do
 
 It never clicks ads, never logs in or submits forms, never touches your real browser
 profile, and sends no telemetry of its own. (Decoy browsing uses Microsoft's WebView2/Edge
 runtime, which may contact Microsoft services, such as updates and SmartScreen checks of
-the decoy URLs, under your Windows settings.) It rate-limits itself so no site gets hammered. All decoy content comes
-from curated lists, filtered against harmful and sensitive topics.
+the decoy URLs, under your Windows settings.) It rate-limits itself so no site gets hammered.
+All decoy content comes from curated lists, filtered against harmful and sensitive topics
+(health, money trouble, legal trouble, religion, politics, sexuality and dating are left out
+entirely).
 
 ## Settings
 
@@ -29,6 +32,9 @@ automatically too.
   intensity, today's decoy count and when the last one went out.
 - **Right-click menu:** the top lines show today's count, plus how many were blocked or
   throttled, and the last decoy query with its result.
+- **Decoy persona:** the menu also describes the synthetic persona the decoys currently follow (job,
+  age range and main interests) and when it's due to change. A persona lasts 30–90 days. Until
+  saving personas lands, a restart picks a new one.
 - **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists the
   most recent decoys sent (up to 500) with the time, query, site and result, plus the last
   error if there was one.

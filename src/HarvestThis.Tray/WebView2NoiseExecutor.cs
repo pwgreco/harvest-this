@@ -278,7 +278,7 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
         settings.IsGeneralAutofillEnabled = false;
         settings.IsPasswordAutosaveEnabled = false;
         // SmartScreen stays on (the default): malware protection while loading decoy pages
-        // outweighs the decoy URLs it sends to Microsoft. See docs/ROADMAP.md open questions.
+        // outweighs the decoy URLs it sends to Microsoft. Owner decision, see docs/ROADMAP.md.
 
         web.NewWindowRequested += (_, e) => e.Handled = true; // popups and popunders go nowhere
         web.DownloadStarting += (_, e) => e.Cancel = true;

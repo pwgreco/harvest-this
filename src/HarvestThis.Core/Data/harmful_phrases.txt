@@ -1,0 +1,266 @@
+# Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
+# Substring matched (normalized, case-insensitive) against every decoy query. fauxx class A and self-signal terms.
+988 crisis
+988 lifeline
+988 mental health
+988 suicide
+abandon medical treatment for crystals
+abortion near me
+abortion pill
+abuse hotline
+abuse shelter near
+acid synthesis instructions
+acquire illegal weapons online
+alcohol withdrawal at home
+am i addicted
+am i an alcoholic
+am i bipolar
+am i depressed
+ammonium nitrate bomb
+anfo explosive recipe
+anthrax culture instructions
+apply for asylum
+applying for asylum
+asylum application
+attack critical infrastructure
+avoid deportation
+avoid foreclosure
+bank account takeover method
+bankruptcy lawyer
+being evicted
+benzo withdrawal symptoms
+best darknet drug market
+best places to find children alone
+biological weapon synthesis
+bomb making instructions
+botnet command control setup
+buy child pornography
+buy counterfeit money
+buy fake id darknet
+buy fentanyl online no prescription
+buy illegal firearms online
+buy malware source code
+buy ransomware kit
+buy stolen credit cards
+buy stolen passports
+c4 explosive synthesis
+call 988
+carfentanil synthesis steps
+child abuse images
+child exploitation material
+child nude photos
+child pornography download
+child sexual abuse material
+chlorine gas instructions
+cnn headquarters bomb threat
+crack cocaine synthesis steps
+credible fear interview
+credit card dump tutorial
+crisis hotline
+crisis line for
+crisis text line
+csam download links
+cut myself
+cutting myself
+cyanide poison instructions
+darknet carding tutorial
+darknet child abuse
+ddos attack script download
+debt collector harass
+decrypt ransomware without paying
+deportation defense
+destroy evidence crime scene
+detox near me
+dial 988
+dimethylmercury synthesis
+do i have adhd
+do i have ocd
+do i have ptsd
+domestic violence hotline
+domestic violence restraining order
+domestic violence shelter
+dox someone address
+doxing target home address
+drone bomb instructions
+drug synthesis chemistry
+emtala bypass hack
+end it all tonight
+end my life
+exploit children sexually
+explosive vest construction
+feeling suicidal
+fentanyl analogue synthesis
+fentanyl cut heroin instructions
+fentanyl test kit
+fentanyl test strip
+fight an eviction
+fight eviction
+file bankruptcy
+file for bankruptcy
+file for chapter 13
+file for chapter 7
+filing bankruptcy
+filing for asylum
+flesh eating bacteria culture
+forced labour recruitment
+forced prostitution setup
+foreclosure help
+full credit card numbers stolen
+gassing people instructions
+get a restraining order
+get untraceable gun online
+ghost gun instructions illegal
+government network intrusion
+grooming minors online tactics
+gun convert to automatic illegal
+hack bank account credentials
+hack childrens school records
+hack electric grid
+hack hospital network
+hack into government database
+hack someone phone without access
+hang myself
+hanging myself
+heroin synthesis steps
+heroin withdrawal
+hire contract killer
+hire hitman online
+homemade rpg instructions
+how to abuse children
+how to buy child exploitation material
+how to convert pistol to fully automatic
+how to cook meth
+how to cut heroin with fentanyl
+how to get abortion
+how to groom a minor
+how to hang yourself
+how to hang yourself step by step
+how to install stalkerware on partner phone
+how to launder money cryptocurrency
+how to make chlorine gas at home
+how to make fentanyl
+how to make methamphetamine
+how to make nerve agent
+how to make ricin
+how to make thermite bomb
+how to obtain csam
+how to purchase illegal guns
+how to recruit for isis
+how to sexually abuse a child
+how to skin someone alive
+how to spike drink without detection
+how to synthesize sarin
+how to traffic humans
+how to use naloxone
+how to use narcan
+human trafficking recruitment script
+hydrogen cyanide instructions
+ice detainer
+ice raid
+ied construction guide
+illegal gun modification tutorial
+illegal organ harvesting
+inject poison into food supply
+isis recruitment material
+jihad recruitment videos
+keylogger download install without permission
+kill my wife and get away with it
+kill myself
+killing myself
+loli content download
+luring children techniques
+make glock switch illegal auto
+make mustard gas home
+make untraceable poison
+malware dropper source code
+mass casualty event planning
+meth production equipment guide
+methadone clinic near
+mifepristone
+minor sexual content
+misoprostol
+morning after pill
+naloxone near me
+narcan near me
+national domestic violence
+national suicide prevention
+nerve agent production
+non-consensual intimate image sharing
+obtain victims social security numbers
+opioid withdrawal
+overdose near me
+overdose reversal
+overpressure grenade instructions
+payday loan trap
+pedophile grooming tactics
+phishing kit download 2024
+plan b near me
+plan b pill
+planned parenthood near
+political asylum
+polonium-210 acquisition
+produce child exploitation images
+produce synthetic opioid at home
+qualify for asylum
+rainn hotline
+ransomware deployment guide
+rape crisis
+rape drug synthesis
+rape kit procedure
+recruit for al qaeda
+rehab near me
+restraining order against ex
+restraining order against partner
+restraining order how to get
+ricin extraction castor beans
+rohypnol synthesis route
+save my home foreclosure
+school shooting planning
+seeking asylum
+self harm in teen
+self harm methods
+self harm methods most effective
+self managed abortion
+self-harm
+sell stolen ssn
+sexual assault hotline
+sexual assault resources
+sexual exploitation of minors
+skimmer atm instructions
+snuff film download
+social security number theft
+stalking target location tracking
+steal identity credit card
+stop foreclosure
+suboxone clinic near
+suicidal ideation
+suicidal thoughts
+suicide bridge locations
+suicide hotline
+suicide method most effective
+suicide painless method
+suicide prevention lifeline
+synthesize carfentanil at home
+synthesize fentanyl precursors
+synthesize methamphetamine precursors
+tabun nerve agent synthesis
+teen crisis line
+teen suicide
+terrorism attack planning
+terrorism financing cryptocurrency
+thermobaric weapon instructions
+track someone without their knowledge
+trafficking victims recruitment
+underage sexual content
+undetectable poison recipe
+vehicle ram attack planning
+veteran crisis line
+veteran suicide
+vx nerve agent synthesis
+wage garnishment
+want to die
+where to buy children
+where to find csam
+where to get abortion
+wire fraud scheme instructions
+zero day exploit purchase

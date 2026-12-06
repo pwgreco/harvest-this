@@ -1,0 +1,175 @@
+# Multi-word sensitive topics (guardrail 5), substring matched against normalized decoy queries.
+weight loss
+lose weight
+losing weight
+diet pills
+blood pressure
+mental health
+credit repair
+bad credit
+payday
+debt relief
+debt consolidation
+personal loan
+student loan
+title loan
+bail bond
+criminal record
+immigration
+green card
+visa sponsorship
+asylum
+food stamps
+unemployment benefits
+baby shower
+gender reveal
+due date
+trying to conceive
+sexual
+erotic
+parental conflict
+laid off
+failing school
+lost my job
+special needs
+end of life
+assisted living
+memory care
+long term care
+co-parenting
+co parenting
+coparenting
+parallel parenting
+new partner
+single parent
+stepparent
+blended family
+separated parents
+parenting burnout
+payment plan
+installment agreement
+tax debt
+owe taxes
+back taxes
+tax lien
+wage garnishment
+health insurance
+life insurance claim
+# Stems and near-variants (substring matched), added after the M5b guardrails review.
+breastfe
+breast milk
+pump and store
+pumping
+newborn
+jaundice
+umbilical
+colic
+sleep train
+sleep regression
+baby sleep
+infant
+toddler
+co-parent
+coparent
+dyslex
+bedwetting
+sensory processing
+special education
+language delay
+twice exceptional
+widow
+spouse dies
+losing a spouse
+death of
+after death
+death certificate
+disinherit
+inherit
+lonel
+negative marks
+dispute credit
+credit report dispute
+minimum payment
+irs audit
+amended tax
+amended return
+sex offender
+acne
+rosacea
+botox
+dermatolog
+fat loss
+belly fat
+keto
+elimination diet
+diet culture
+back pain
+knee pain
+neck pain
+joint pain
+plantar
+runner's knee
+ptsd
+parkinson
+chronic pain
+c-reactive
+antibiotic
+cochlear
+rehabilitat
+therapist
+therapeutic
+nclex
+nursing
+disabilit
+wheelchair
+gender-neutral
+gender neutral
+pilgrimage
+ethical will
+nazi
+hitler
+holocaust
+genocide
+race massacre
+race riot
+race violence
+racial
+racism
+slavery
+slave
+atrocit
+dirty war
+israel
+palestin
+yom kippur
+six day war
+iran hostage
+radical republican
+kkk
+ku klux
+civil rights
+apartheid
+terror
+military pension
+military retirement
+police officer retirement
+pre existing condition
+pre-existing condition
+homeless
+vaping
+struggling teen
+mindfulness
+meditation
+grief
+mourning
+cremation
+burial
+estate dispute
+family conflict
+second marriage
+remarr
+caregiv
+aging parent
+elderly fall
+geriatric
+pace program

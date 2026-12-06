@@ -1,0 +1,27 @@
+# Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
+# Category share of topical web visits. Source (via fauxx): SimilarWeb monthly visits per domain, August to October 2023, as published with H. S. Xavier, "The Web unpacked: a quantitative analysis of global Web usage" (arXiv:2404.17095), https://github.com/cewebbr/web-unpacked
+ACADEMIC 0.0582506
+AGRICULTURE 0.00123949
+AUTOMOTIVE 0.0267185
+BEAUTY 0.00871591
+BUSINESS 0.0415104
+COOKING 0.0145398
+CRAFTS 0.00614569
+ENTERTAINMENT 0.260777
+ENVIRONMENT 0.00372642
+FASHION 0.0313495
+FINANCE 0.0812466
+FITNESS 0.00585117
+FOOD 0.0255556
+GAMING 0.0673004
+HISTORY 0.00445403
+HOME_IMPROVEMENT 0.020798
+MUSIC 0.0200766
+OUTDOOR_RECREATION 0.00417588
+PETS 0.00864686
+REAL_ESTATE 0.0127231
+RETIREMENT 0.000357553
+SCIENCE 0.0097982
+SPORTS 0.0585287
+TECHNOLOGY 0.0970809
+TRAVEL 0.0406539
