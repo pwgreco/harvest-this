@@ -5,15 +5,15 @@ generates plausible decoy activity (searches, page views, tracker cookies, DNS l
 rotating synthetic personas. It's a Windows take on the design of
 [fauxx](https://github.com/digital-grease/fauxx) for Android.
 
-> Status: alpha. Search decoys (with the occasional result click), site visits that build
-> up tracker cookies, and ad-supported page views run behind rotating personas, in hidden Edge
+> Status: alpha. Search decoys (with the occasional result click) and site visits that build
+> up tracker cookies run behind rotating personas, in hidden Edge
 > (WebView2) profiles with a plain-HTTP fallback. DNS prefetch hints in decoy pages
 > add decoy names to what your network and ISP see.
 > See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What it won't do
 
-It never clicks ads, never logs in or submits forms, only opens search results on curated or
+It never clicks ads or aims at them, never logs in or submits forms, only opens search results on curated or
 reviewed popular sites and follows links only on curated ones (never login, account, cart or
 checkout pages, and never from news sites), never touches your real browser
 profile, and sends no telemetry of its own. (Decoy browsing uses Microsoft's WebView2/Edge
@@ -21,7 +21,9 @@ runtime, which may contact Microsoft services, such as updates and SmartScreen c
 the decoy URLs, under your Windows settings.) It rate-limits itself so no site gets hammered.
 All decoy content comes from curated lists, filtered against harmful and sensitive topics
 (health, money trouble, legal trouble, religion, politics, sexuality and dating are left out
-entirely).
+entirely). The filter's denylists are public: see
+[src/HarvestThis.Core/Data/README.md](src/HarvestThis.Core/Data/README.md). They contain
+disturbing phrases because they name what must never be searched.
 
 DNS noise is visible to whoever runs your network's DNS, for example your employer on a
 work-managed PC. Turn off the **dns** module in Settings if that matters. It needs the WebView2

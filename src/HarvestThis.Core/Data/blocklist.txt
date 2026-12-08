@@ -1,3 +1,4 @@
+# DENYLIST: a decoy that matches any line here is dropped and never sent. See README.md in this folder.
 # Terms that must never appear in decoy queries or URLs (guardrail 5).
 # Matched case-insensitively against whole words. Extend generously, and never prune without review.
 porn
