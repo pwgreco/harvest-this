@@ -21,10 +21,10 @@ additions.
 
 | File | What it blocks | How it matches |
 |---|---|---|
-| `blocklist.txt` | Words that must never appear in a decoy query or URL | Whole words, case-insensitive |
-| `harmful_phrases.txt` | Harmful topics: violence, weapons, self-harm, abuse, crime. From fauxx's safety list | Substring of the normalized query |
-| `harmful_patterns.txt` | The same topics, as regular expressions. From fauxx | .NET regex on the normalized query |
-| `sensitive_phrases.txt` | Topics that could plant a sensitive signal about the user: health, money trouble, legal trouble, dating, religion, politics | Substring of the normalized query |
+| `blocklist.txt` | Words that must never appear in a decoy query or URL, including dating, religion and politics terms | Whole words, case-insensitive |
+| `harmful_phrases.txt` | Harmful topics: violence, weapons, self-harm, abuse, crime. From fauxx's safety list | Substring of the normalized query, host and URL path |
+| `harmful_patterns.txt` | The same topics, as regular expressions. From fauxx | .NET regex on the normalized query, host and URL path |
+| `sensitive_phrases.txt` | Topics that could plant a sensitive signal about the user: health, money trouble, legal trouble, immigration | Substring of the normalized query, host and URL path |
 | `blocked_domains.txt` | Harmful sites, crisis lines, and local or cloud-metadata addresses. From fauxx | Exact host or any subdomain |
 | `blocked_host_patterns.txt` | Private and reserved IP address ranges. From fauxx | .NET regex on the host |
 | `sensitive_hosts.txt` | Sites whose visit alone plants a sensitive signal (health, money trouble, caregiving, legal) | Exact host or any subdomain |

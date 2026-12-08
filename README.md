@@ -13,7 +13,7 @@ rotating synthetic personas. It's a Windows take on the design of
 
 ## What it won't do
 
-It never clicks ads or aims at them, never logs in or submits forms, only opens search results on curated or
+It never clicks ads or picks a page because it carries ads, never logs in or submits forms, only opens search results on curated or
 reviewed popular sites and follows links only on curated ones (never login, account, cart or
 checkout pages, and never from news sites), never touches your real browser
 profile, and sends no telemetry of its own. (Decoy browsing uses Microsoft's WebView2/Edge

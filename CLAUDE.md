@@ -74,8 +74,8 @@ interfaces.
 The app's purpose is to protect its own user's privacy. It must not harm third parties.
 
 1. **No ad clicks, cart adds or conversions, and no ad targeting.** Decoys never click
-   ads and never aim at ads or ad-supported pages (there is no ad pollution module, by owner
-   decision). Clicking ads defrauds advertisers and site owners, not the trackers.
+   ads and never pick a page because it carries ads (there is no ad pollution module, by
+   owner decision). Clicking ads defrauds advertisers and site owners, not the trackers.
 2. **Be polite to servers.** Global rate limit and per-domain limits always on, with sane
    defaults (see `RateLimiter`). Never parallel-hammer one host. Back off on 429/5xx.
 3. **No CAPTCHA solving or credential use.** Decoy traffic never logs in and never submits
