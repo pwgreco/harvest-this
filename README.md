@@ -99,13 +99,13 @@ interests. Personas are never modeled on race, religion, sexuality, health or po
     switch back to gets a new 30–90 days.
   - *Show identity card…* brings up the current persona's card.
 
-<p>
+<p align="center">
   <img src="docs/images/sprites.png" width="640" alt="Eight sample personas with their handles">
   <br>
   <sub>Sample personas.</sub>
 </p>
 
-<p>
+<p align="center">
   <img src="docs/images/persona-menu.png" width="820" alt="The tray menu and the persona submenu">
   <br>
   <sub>The tray menu (left) and the persona submenu (right).</sub>
@@ -129,7 +129,7 @@ mobile data or Wi-Fi set as metered in Windows. Turn either off here.
 Settings are saved to `%APPDATA%\harvest-this\settings.json`. The tray's Intensity menu and
 Pause/Resume save automatically too.
 
-<p>
+<p align="center">
   <img src="docs/images/settings.png" width="380" alt="The settings window">
 </p>
 
@@ -157,7 +157,7 @@ optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
 
 <details>
 <summary>Screenshot of the profile window (empty)</summary>
-<p>
+<p align="center">
   <img src="docs/images/profile-empty.png" width="420" alt="The profile window, empty">
 </p>
 </details>
@@ -173,7 +173,7 @@ optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
 - **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists up to 500
   recent decoys with the time, query, site and result, plus the last error if there was one.
 
-<p>
+<p align="center">
   <img src="docs/images/activity.png" width="640" alt="The signal log of recent decoys">
   <br>
   <sub>Recent activity: decoys only, never your own browsing.</sub>
