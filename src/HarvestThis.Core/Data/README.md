@@ -47,3 +47,5 @@ review.
   may open, and site popularity for weighting visits.
 - `persona_templates.txt`, `distance_rules.txt`, `category_popularity.txt`,
   `platform_category_map.txt`, `app_keywords.txt`: personas and targeting.
+- `handle_prefixes.txt`, `handle_suffixes.txt`: words for persona display handles such as
+  `NEON_KESTREL-7F`. They're display-only, and no word may read as a person's name.

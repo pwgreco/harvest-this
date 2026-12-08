@@ -46,6 +46,18 @@ public sealed class PersonaGenerator
         return candidate!;
     }
 
+    /// <summary>
+    /// A saved persona the user switched back to: same id and traits (so the same browser profile
+    /// and habits), with a fresh 30–90 day lifetime from <paramref name="now"/>.
+    /// </summary>
+    public static Persona Renew(Persona persona, DateTimeOffset now, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(persona);
+        return persona with { ActiveUntil = now + Lifetime(random) };
+    }
+
+    private static TimeSpan Lifetime(Random random) => MinLifetime + ((MaxLifetime - MinLifetime) * random.NextDouble());
+
     private Persona Build(DateTimeOffset now, Random random)
     {
         var template = _templates[random.Next(_templates.Count)];
@@ -59,7 +71,7 @@ public sealed class PersonaGenerator
             pool.Remove(pick);
         }
 
-        var lifetime = MinLifetime + ((MaxLifetime - MinLifetime) * random.NextDouble());
+        var lifetime = Lifetime(random);
         Span<byte> id = stackalloc byte[16];
         random.NextBytes(id);
         return new Persona(

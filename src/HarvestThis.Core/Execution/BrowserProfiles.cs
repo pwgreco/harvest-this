@@ -24,4 +24,8 @@ public static class BrowserProfiles
 
         return sb.Length <= 64 ? sb.ToString() : sb.ToString(0, 64);
     }
+
+    /// <summary>Profile names for the given persona ids, compared case-insensitively like folder names on Windows.</summary>
+    public static IReadOnlySet<string> NamesFor(IEnumerable<string?> personaIds) =>
+        personaIds.Select(NameFor).ToHashSet(StringComparer.OrdinalIgnoreCase);
 }

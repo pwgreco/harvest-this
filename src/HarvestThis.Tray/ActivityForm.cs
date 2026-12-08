@@ -26,7 +26,7 @@ internal sealed class ActivityForm : Form
         AutoSize = true,
         Padding = new Padding(8),
         UseMnemonic = false,
-        ForeColor = SystemColors.GrayText,
+        ForeColor = CyberTheme.Dim,
         Text = "Only decoy activity is shown. Your own browsing is never read or recorded.\n" +
                "This list is kept in memory and cleared when the app exits.",
     };
@@ -37,13 +37,12 @@ internal sealed class ActivityForm : Form
     {
         _log = log;
         _state = state;
-        Text = "harvest-this: recent activity";
+        Text = CyberTheme.Title("signal log");
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Width = 820;
         Height = 520;
         StartPosition = FormStartPosition.CenterScreen;
-        Icon = SystemIcons.Shield;
 
         _list.Columns.Add("Time", 90);
         _list.Columns.Add("Type", 70);
@@ -54,6 +53,17 @@ internal sealed class ActivityForm : Form
         Controls.Add(_list);
         Controls.Add(_summary);
         Controls.Add(_note);
+        CyberTheme.Apply(this);
+        _summary.ForeColor = CyberTheme.Amber;
+
+        // Column widths in characters of the terminal font, so they hold their content at any DPI.
+        int[] chars = [10, 8, 40, 26, 18];
+        for (var i = 0; i < chars.Length; i++)
+        {
+            _list.Columns[i].Width = CyberTheme.CharsWide(chars[i]);
+        }
+
+        Width = Math.Max(Width, chars.Sum(CyberTheme.CharsWide) + SystemInformation.VerticalScrollBarWidth + CyberTheme.CharsWide(3));
         RefreshView();
     }
 
@@ -84,7 +94,7 @@ internal sealed class ActivityForm : Form
             item.SubItems.Add(StatusText.Describe(e.Outcome));
             if (e.Outcome != ExecutionOutcome.Success)
             {
-                item.ForeColor = SystemColors.GrayText;
+                item.ForeColor = CyberTheme.Dim;
             }
 
             items[i] = item;

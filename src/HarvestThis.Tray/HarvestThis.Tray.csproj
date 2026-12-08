@@ -7,12 +7,19 @@
     <AssemblyName>HarvestThis</AssemblyName>
     <!-- Real Windows runs need culture data; override the repo-wide invariant default. -->
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- LibraryImport stubs for the dark title bar and icon cleanup (CyberTheme) are generated as unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Decoy browsing in isolated Edge (WebView2) profiles, per the M4 decision in docs/ROADMAP.md. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- README screenshot capture (the capture command-line switch) is a dev tool: never in Release builds. -->
+    <Compile Remove="Capture\**" Condition="'$(Configuration)' != 'Debug'" />
   </ItemGroup>
 
   <ItemGroup>

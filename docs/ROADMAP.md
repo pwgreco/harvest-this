@@ -75,6 +75,11 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   and use all 15 of fauxx's distance rules that name it. It only steers decoys away from the
   user; personas never get a gender, and it's stored encrypted like the rest of the
   self-report. This is the one exception to guardrail 5's list.
+- **Look and persona sprites (2026-12-07):** the UI goes neon night-city (Blade Runner,
+  Cyberpunk 2077 and Hackers as mood, nothing copied). When a persona takes over, a card shows a pixel
+  sprite of it. Personas get generated handles, never names (guardrail 4). Sprites are fully suited
+  and masked, in neon colours, so they never show skin tone, race or gender (guardrail 5). Everything is
+  drawn locally in code: no image service, no new packages.
 
 ## Milestones
 

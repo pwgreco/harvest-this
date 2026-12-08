@@ -11,6 +11,32 @@ rotating synthetic personas. It's a Windows take on the design of
 > add decoy names to what your network and ISP see.
 > See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+![A new decoy identity coming online: the persona card with its pixel figure, handle and traits](docs/images/persona-switch.gif)
+
+## Screenshots
+
+Every persona gets a generated handle and a pixel figure. Figures are always masked and suited,
+never a face:
+
+![Eight sample personas with their handles](docs/images/sprites.png)
+
+The tray menu. Point at the persona line to start a new persona or switch back to a recent one:
+
+![The tray menu and the persona submenu](docs/images/persona-menu.png)
+
+Recent decoy activity (decoys only, never your own browsing) and the settings:
+
+![The signal log of recent decoys](docs/images/activity.png)
+
+![The settings window](docs/images/settings.png)
+
+"Your profile" is optional. It's shown empty here:
+
+![The profile window, empty](docs/images/profile-empty.png)
+
+Captured from a real run with a Debug build: `HarvestThis.exe --capture <folder>`. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## What it won't do
 
 It never clicks ads or picks a page because it carries ads, never logs in or submits forms, only opens search results on curated or
@@ -69,7 +95,11 @@ optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
   throttled, and the last decoy query with its result.
 - **Decoy persona:** the menu also describes the synthetic persona the decoys currently follow (job,
   age range and main interests) and when it's due to change. A persona lasts 30–90 days,
-  across restarts.
+  across restarts. Point at that line to change it: *New persona now* starts a fresh one, and
+  the list below it switches back to any of the last 10 personas, cookies and all. A persona
+  you switch back to gets a new 30–90 days. Each persona has a handle (like `NEON_KESTREL-7F`)
+  and a pixel-art figure. When you change persona, its identity card pops up above the tray. When one takes over on its own, a balloon tip announces it.
+  *Show identity card…* brings it back. The figures are always masked and suited, never a face.
 - **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists the
   most recent decoys sent (up to 500) with the time, query, site and result, plus the last
   error if there was one.
