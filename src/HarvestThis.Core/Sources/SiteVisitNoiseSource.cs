@@ -2,18 +2,8 @@ using HarvestThis.Core.Targeting;
 
 namespace HarvestThis.Core.Sources;
 
-public enum VisitPurpose
-{
-    /// <summary>Module 3, cookie saturation: categorized sites, sometimes following a few same-site links.</summary>
-    CookieSaturation,
-
-    /// <summary>Module 2, ad pollution: page views of commercial pages so ad trackers log the visit. Never a click.</summary>
-    AdPollution,
-}
-
 /// <summary>
-/// Pages visited recently by any visit source, so "browse" and "ads" don't open the same page
-/// minutes apart. Favourite sites are exempt: people go back to those. Thread-safe.
+/// Pages visited recently, so visits don't open the same page minutes apart. Favourite sites are exempt: people go back to those. Thread-safe.
 /// </summary>
 public sealed class RecentVisits(int capacity = RecentVisits.DefaultCapacity)
 {
@@ -80,7 +70,8 @@ public static class FavoriteSites
 
 /// <summary>
 /// Visits pages from the curated <see cref="CrawlList"/>, aimed by the targeting weights, in the
-/// persona's isolated browser profile. One action is one landing page.
+/// persona's isolated browser profile (module 3, cookie saturation, "browse"). One action is
+/// one landing page.
 /// <list type="bullet">
 /// <item>Other visits draw a site by its real-web popularity (<see cref="SitePopularity"/>, no
 /// site above 30% of its category), then one of its pages, so big sites come up often and small
@@ -88,11 +79,9 @@ public static class FavoriteSites
 /// <item>Each persona has 5–15 favourite sites in its interests (<see cref="PersonaHabits"/>),
 /// which get 30–60% of its visits in those categories, repeats allowed, as people return to
 /// sites they like. Other pages aren't repeated while they're in <see cref="RecentVisits"/>.</item>
-/// <item>For cookie saturation, a browser executor may follow up to three same-site links (each
-/// rate-limited, never login, cart or checkout pages); how often is a persona habit. Never on a
-/// news site (<see cref="CrawlList.MayReadOn"/>).</item>
-/// <item>Ad pollution is page views only: ad scripts load as on any visit, and nothing is ever
-/// clicked (guardrail 1).</item>
+/// <item>A browser executor may follow up to three same-site links (each rate-limited, never
+/// login, cart or checkout pages); how often is a persona habit. Never on a news site
+/// (<see cref="CrawlList.MayReadOn"/>).</item>
 /// </list>
 /// Pure: no I/O, randomness from the caller.
 /// </summary>
@@ -103,40 +92,30 @@ public sealed class SiteVisitNoiseSource : INoiseSource
     /// <summary>Most of a category's popularity draw that news section pages get together (news sites all rank high).</summary>
     internal const double MaxNewsShare = 0.12;
 
-    // Advertiser-heavy categories, where a landing-page view feeds retargeting segments.
-    internal static readonly HashSet<Category> CommercialCategories =
-    [
-        Category.Automotive, Category.Beauty, Category.Fashion, Category.Gaming, Category.HomeImprovement,
-        Category.OutdoorRecreation, Category.Pets, Category.Technology, Category.Travel, Category.Food,
-        Category.Fitness, Category.Crafts, Category.Music, Category.RealEstate,
-    ];
-
     private readonly ITargeting _targeting;
     private readonly CrawlList _crawl;
-    private readonly VisitPurpose _purpose;
     private readonly RecentVisits _recent;
     private string? _favoritesPersona;
     private Dictionary<Category, List<string>> _favorites = [];
 
-    public SiteVisitNoiseSource(ITargeting targeting, CrawlList crawl, VisitPurpose purpose, RecentVisits? recent = null)
+    public SiteVisitNoiseSource(ITargeting targeting, CrawlList crawl, RecentVisits? recent = null)
     {
         _targeting = targeting;
         _crawl = crawl;
-        _purpose = purpose;
         _recent = recent ?? new RecentVisits();
     }
 
-    public string Name => _purpose == VisitPurpose.AdPollution ? "ads" : "browse";
+    public string Name => "browse";
 
-    /// <summary>Search is most of a day's activity; plain visits less, ad page views least.</summary>
-    public double Weight => _purpose == VisitPurpose.AdPollution ? 0.15 : 0.35;
+    /// <summary>Search is most of a day's activity; visits less.</summary>
+    public double Weight => 0.35;
 
     public NoiseSession GenerateSession(Random random)
     {
         var target = _targeting.Current();
         var habits = PersonaHabits.For(target.Persona);
         var pool = Categories.All
-            .Where(c => _crawl.For(c).Count > 0 && (_purpose != VisitPurpose.AdPollution || CommercialCategories.Contains(c)))
+            .Where(c => _crawl.For(c).Count > 0)
             .ToList();
         if (pool.Count == 0)
         {
@@ -178,11 +157,9 @@ public sealed class SiteVisitNoiseSource : INoiseSource
             NoiseKind.Visit,
             url,
             Name,
-            Dwell: _purpose == VisitPurpose.AdPollution
-                ? DwellTime.Sample(random, 15, 6, 45, habits.DwellScale)
-                : DwellTime.Sample(random, 25, 10, 90, habits.DwellScale),
+            Dwell: DwellTime.Sample(random, 25, 10, 90, habits.DwellScale),
             PersonaId: target.Persona?.Id,
-            FollowLinks: _purpose == VisitPurpose.CookieSaturation && _crawl.MayReadOn(url.Host) ? FollowCount(random, habits) : 0);
+            FollowLinks: _crawl.MayReadOn(url.Host) ? FollowCount(random, habits) : 0);
         return new NoiseSession(category.Label(), [action]);
     }
 

@@ -31,7 +31,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(result.IsFallback);
         Assert.True(result.CanSave);
         Assert.False(result.Settings.StartWithWindows);
-        Assert.Equal(["search", "browse", "ads", "dns"], result.Settings.EnabledModules);
+        Assert.Equal(["search", "browse", "dns"], result.Settings.EnabledModules);
     }
 
     [Fact]
@@ -138,7 +138,14 @@ public sealed class SettingsStoreTests : IDisposable
     public void Null_modules_fall_back_to_defaults()
     {
         WriteFile("""{ "enabledModules": null }""");
-        Assert.Equal(["search", "browse", "ads", "dns"], new SettingsStore(FilePath).Load().Settings.EnabledModules);
+        Assert.Equal(["search", "browse", "dns"], new SettingsStore(FilePath).Load().Settings.EnabledModules);
+    }
+
+    [Fact]
+    public void Retired_ads_module_is_dropped_from_older_files()
+    {
+        WriteFile("""{ "enabledModules": ["search", "ads", "browse", "ADS"] }""");
+        Assert.Equal(["search", "browse"], new SettingsStore(FilePath).Load().Settings.EnabledModules);
     }
 
     [Fact]

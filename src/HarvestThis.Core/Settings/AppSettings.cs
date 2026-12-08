@@ -20,7 +20,10 @@ public sealed record AppSettings
     public int ActiveEndHour { get; init; } = 23;
 
     /// <summary>Names of enabled noise modules (<see cref="Sources.INoiseSource.Name"/>).</summary>
-    public IReadOnlyList<string> EnabledModules { get; init; } = ["search", "browse", "ads", "dns"];
+    public IReadOnlyList<string> EnabledModules { get; init; } = ["search", "browse", "dns"];
+
+    /// <summary>Module names that no longer exist ("ads", ad page views, removed), dropped from older settings files.</summary>
+    internal static readonly string[] RetiredModules = ["ads"];
 
     public bool StartWithWindows { get; init; }
 
@@ -45,6 +48,7 @@ public sealed record AppSettings
             EnabledModules = (EnabledModules ?? defaults.EnabledModules)
                 .Where(m => !string.IsNullOrWhiteSpace(m))
                 .Select(m => m.Trim().ToLowerInvariant())
+                .Where(m => !RetiredModules.Contains(m))
                 .Distinct()
                 .ToList(),
         };

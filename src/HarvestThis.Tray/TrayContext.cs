@@ -128,8 +128,7 @@ internal sealed class TrayContext : ApplicationContext
                     new Random(StableHash.Of(Environment.MachineName + "|" + Environment.UserName)),
                     targeting,
                     new QueryBank(safety)),
-                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.CookieSaturation, recent),
-                new SiteVisitNoiseSource(targeting, crawl, VisitPurpose.AdPollution, recent),
+                new SiteVisitNoiseSource(targeting, crawl, recent),
                 new AppStoreNoiseSource(targeting), // off by default: not in AppSettings' default modules
             ],
             safety: safety,
