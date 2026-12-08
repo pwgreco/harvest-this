@@ -40,8 +40,12 @@ The repo owner decides these. Agents: raise them, don't settle them silently.
   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), no admin. Check for the
   WebView2 runtime at startup and link to Microsoft's bootstrapper if it's missing.
   Later: winget once stable. MSIX only after code signing is set up (SignPath OSS).
-- **Repo visibility:** keep the repo private for now. SignPath Foundation signing and the
-  winget submission both need it public, so they wait.
+- **Repo visibility (2026-12-07):** make the repo public. SignPath Foundation signing and
+  the winget submission, which both need it, can go ahead. The safety denylists stay plain
+  text, explained in `src/HarvestThis.Core/Data/README.md`, so anyone can check them.
+- **Ad pollution (2026-12-07):** removed. Module 2 (page views aimed at ad-supported
+  commercial pages) is gone, so nothing the app does can be read as ad fraud. Decoy visits
+  still load whatever ads a page has, and never click them (guardrail 1).
 - **Code signing:** stay unsigned, relying on the SHA-256 checksum and the build-provenance
   attestation; SmartScreen warns on first run. SignPath Foundation (free, needs a public repo)
   or Azure Trusted Signing can be revisited later.
@@ -94,7 +98,7 @@ Each milestone goes through the feature loop in CLAUDE.md: build, check, review,
   and engine
 - [x] M5c: Encrypted state.db (DPAPI): personas and the activity history persist across restarts
 - [x] M6: Search sessions with result clicks (module 1), cookie saturation (module 3),
-  ad pollution as page views only (module 2)
+  ad pollution as page views only (module 2; removed 2026-12-07, see Decisions)
 - [x] M7: DNS noise (module 5)
 - [x] M8a: Targeting layers 1–2: self-report and pasted ad-profile import ("Your profile")
 - [x] M8b: Effect measurement (compare imported ad profiles over time)

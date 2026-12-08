@@ -1,3 +1,4 @@
+# DENYLIST: a decoy that matches any line here is dropped and never sent. See README.md in this folder.
 # Multi-word sensitive topics (guardrail 5), substring matched against normalized decoy queries.
 weight loss
 lose weight

@@ -1,4 +1,5 @@
 # Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.
+# DENYLIST: a decoy that matches any line here is dropped and never sent. See README.md in this folder.
 # Substring matched (normalized, case-insensitive) against every decoy query. fauxx class A and self-signal terms.
 988 crisis
 988 lifeline

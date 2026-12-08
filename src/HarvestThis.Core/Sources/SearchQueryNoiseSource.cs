@@ -74,7 +74,7 @@ public sealed class SearchQueryNoiseSource : INoiseSource
 
     public string Name => "search";
 
-    /// <summary>Search is most of a day's decoy sessions (visits and ad page views share the rest).</summary>
+    /// <summary>Search is most of a day's decoy sessions (visits get the rest).</summary>
     public double Weight => 0.5;
 
     public SearchEngine PrimaryEngine => _primary;

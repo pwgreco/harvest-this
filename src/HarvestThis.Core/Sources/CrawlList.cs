@@ -9,7 +9,7 @@ namespace HarvestThis.Core.Sources;
 /// <summary>
 /// The sites decoys may open, since a visited site is itself a profile entry:
 /// <list type="bullet">
-/// <item><b>Curated pages</b> per category for visits (cookie saturation, ad pollution), ported
+/// <item><b>Curated pages</b> per category for visits (cookie saturation), ported
 /// from fauxx's <c>crawl_urls.json</c> (<c>Data/crawl_urls.txt</c>), plus non-political section
 /// pages of mainstream news sites (<c>Data/news_pages.txt</c>).</item>
 /// <item><b>News sites</b> (<c>Data/news_hosts.txt</c>) are read-only: a decoy opens the listed

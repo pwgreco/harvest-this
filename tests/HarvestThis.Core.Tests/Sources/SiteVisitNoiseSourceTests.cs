@@ -14,53 +14,42 @@ public class SiteVisitNoiseSourceTests
     private static Persona MakePersona(string id, params Category[] interests) =>
         new(id, "t", "AGE_25_34", "ENGINEER", "US_WEST", interests, DateTimeOffset.UnixEpoch, DateTimeOffset.MaxValue);
 
-    private static List<NoiseAction> Run(VisitPurpose purpose, int sessions, ITargeting? targeting = null, int seed = 1)
+    private static List<NoiseAction> Run(int sessions, ITargeting? targeting = null, int seed = 1)
     {
-        var source = new SiteVisitNoiseSource(targeting ?? new FixedTargeting(), Crawl, purpose);
+        var source = new SiteVisitNoiseSource(targeting ?? new FixedTargeting(), Crawl);
         var random = new Random(seed);
         return Enumerable.Range(0, sessions).SelectMany(_ => source.GenerateSession(random).Actions).ToList();
     }
 
     [Fact]
-    public void Names_match_the_modules()
+    public void Name_matches_the_module()
     {
-        Assert.Equal("browse", new SiteVisitNoiseSource(new FixedTargeting(), Crawl, VisitPurpose.CookieSaturation).Name);
-        Assert.Equal("ads", new SiteVisitNoiseSource(new FixedTargeting(), Crawl, VisitPurpose.AdPollution).Name);
+        Assert.Equal("browse", new SiteVisitNoiseSource(new FixedTargeting(), Crawl).Name);
     }
 
     [Fact]
     public void Every_visit_is_one_safe_curated_page_with_a_dwell()
     {
-        foreach (var purpose in new[] { VisitPurpose.CookieSaturation, VisitPurpose.AdPollution })
+        foreach (var action in Run(300))
         {
-            foreach (var action in Run(purpose, 300))
-            {
-                Assert.Equal(NoiseKind.Visit, action.Kind);
-                Assert.True(Safety.IsAllowed(action), action.Target.AbsoluteUri);
-                Assert.True(Crawl.IsCuratedHost(action.Target.Host));
-                Assert.False(action.ClickResult);
-                Assert.InRange(action.Dwell!.Value.TotalSeconds, 1.5, 90 * 3);
-            }
+            Assert.Equal(NoiseKind.Visit, action.Kind);
+            Assert.True(Safety.IsAllowed(action), action.Target.AbsoluteUri);
+            Assert.True(Crawl.IsCuratedHost(action.Target.Host));
+            Assert.False(action.ClickResult);
+            Assert.InRange(action.Dwell!.Value.TotalSeconds, 1.5, 90 * 3);
         }
     }
 
     [Fact]
-    public void Ad_pollution_is_page_views_of_commercial_categories_only()
+    public void Never_follows_links_on_sites_it_may_not_read_on()
     {
-        var commercial = SiteVisitNoiseSource.CommercialCategories
-            .SelectMany(c => Crawl.For(c)).ToHashSet();
-        foreach (var action in Run(VisitPurpose.AdPollution, 400))
-        {
-            Assert.Contains(action.Target, commercial);
-            Assert.Equal(0, action.FollowLinks);
-            Assert.InRange(action.Dwell!.Value.TotalSeconds, 1.5, 45 * 3);
-        }
+        Assert.All(Run(2000).Where(a => !Crawl.MayReadOn(a.Target.Host)), a => Assert.Equal(0, a.FollowLinks));
     }
 
     [Fact]
     public void Cookie_saturation_sometimes_follows_up_to_three_links()
     {
-        var follows = Run(VisitPurpose.CookieSaturation, 2000).Where(a => Crawl.MayReadOn(a.Target.Host)).Select(a => a.FollowLinks).ToList();
+        var follows = Run(2000).Where(a => Crawl.MayReadOn(a.Target.Host)).Select(a => a.FollowLinks).ToList();
         Assert.All(follows, f => Assert.InRange(f, 0, SiteVisitNoiseSource.MaxFollowLinks));
         Assert.InRange(follows.Count(f => f == 0) / (double)follows.Count, 0.35, 0.45);
         Assert.Contains(3, follows);
@@ -68,14 +57,14 @@ public class SiteVisitNoiseSourceTests
     }
 
     [Fact]
-    public void Does_not_repeat_a_recent_page_across_visit_sources()
+    public void Does_not_repeat_a_recent_page_across_sources_sharing_recent_visits()
     {
         var recent = new RecentVisits();
-        var browse = new SiteVisitNoiseSource(new FixedTargeting(), Crawl, VisitPurpose.AdPollution, recent);
-        var ads = new SiteVisitNoiseSource(new FixedTargeting(), Crawl, VisitPurpose.AdPollution, recent);
+        var browse = new SiteVisitNoiseSource(new FixedTargeting(), Crawl, recent);
+        var other = new SiteVisitNoiseSource(new FixedTargeting(), Crawl, recent);
         var random = new Random(4);
         var urls = Enumerable.Range(0, RecentVisits.DefaultCapacity / 2)
-            .SelectMany(_ => browse.GenerateSession(random).Actions.Concat(ads.GenerateSession(random).Actions))
+            .SelectMany(_ => browse.GenerateSession(random).Actions.Concat(other.GenerateSession(random).Actions))
             .Select(a => a.Target)
             .ToList();
         Assert.Equal(urls.Count, urls.Distinct().Count());
@@ -85,8 +74,7 @@ public class SiteVisitNoiseSourceTests
     public void Visits_open_listed_pages_only()
     {
         var listed = Categories.All.SelectMany(Crawl.For).ToHashSet();
-        Assert.All(Run(VisitPurpose.CookieSaturation, 300), a => Assert.Contains(a.Target, listed));
-        Assert.All(Run(VisitPurpose.AdPollution, 300), a => Assert.Contains(a.Target, listed));
+        Assert.All(Run(300), a => Assert.Contains(a.Target, listed));
     }
 
     [Fact]
@@ -94,7 +82,7 @@ public class SiteVisitNoiseSourceTests
     {
         var weights = Categories.All.ToDictionary(c => c, c => c == Category.Cooking ? 1.0 : 0.0);
         var persona = MakePersona("fav-1", Category.Cooking, Category.Travel);
-        var source = new SiteVisitNoiseSource(new FixedTargeting(persona, weights), Crawl, VisitPurpose.CookieSaturation);
+        var source = new SiteVisitNoiseSource(new FixedTargeting(persona, weights), Crawl);
         var habits = PersonaHabits.For(persona);
         var favorites = source.FavoritesFor(persona, habits);
         Assert.InRange(favorites.Values.Sum(v => v.Count), 1, habits.FavoriteCount);
@@ -126,8 +114,7 @@ public class SiteVisitNoiseSourceTests
     [Fact]
     public void Weights_give_search_most_sessions()
     {
-        Assert.Equal(0.35, new SiteVisitNoiseSource(new FixedTargeting(), Crawl, VisitPurpose.CookieSaturation).Weight);
-        Assert.Equal(0.15, new SiteVisitNoiseSource(new FixedTargeting(), Crawl, VisitPurpose.AdPollution).Weight);
+        Assert.True(new SiteVisitNoiseSource(new FixedTargeting(), Crawl).Weight < new SearchQueryNoiseSource(new Random(1), new FixedTargeting(), new QueryBank(Safety)).Weight);
     }
 
     [Fact]
@@ -136,7 +123,7 @@ public class SiteVisitNoiseSourceTests
         var weights = Categories.All.ToDictionary(c => c, c => c == Category.Cooking ? 1.0 : 0.0);
         var persona = new Persona("p1", "t", "AGE_25_34", "ENGINEER", "US_WEST", [Category.Cooking], DateTimeOffset.UnixEpoch, DateTimeOffset.MaxValue);
         var cooking = Crawl.For(Category.Cooking).ToHashSet();
-        var actions = Run(VisitPurpose.CookieSaturation, 30, new FixedTargeting(persona, weights));
+        var actions = Run(30, new FixedTargeting(persona, weights));
         Assert.All(actions, a =>
         {
             Assert.Contains(a.Target, cooking);
@@ -148,7 +135,7 @@ public class SiteVisitNoiseSourceTests
     public void News_pages_are_opened_but_never_read_on()
     {
         var crawl = new CrawlList(Safety, ["COOKING https://www.nytimes.com/section/food", "COOKING https://www.seriouseats.com/bread"], newsHosts: ["nytimes.com"]);
-        var source = new SiteVisitNoiseSource(new FixedTargeting(), crawl, VisitPurpose.CookieSaturation);
+        var source = new SiteVisitNoiseSource(new FixedTargeting(), crawl);
         var random = new Random(4);
         var actions = Enumerable.Range(0, 300).SelectMany(_ => source.GenerateSession(random).Actions).ToList();
         Assert.Contains(actions, a => a.Target.Host == "www.nytimes.com");
@@ -161,7 +148,7 @@ public class SiteVisitNoiseSourceTests
     {
         var lines = PopularityHosts.SelectMany(h => Enumerable.Range(0, h == "tiny1.com" ? 6 : 1).Select(i => $"COOKING https://{h}/page{i}"));
         var crawl = new CrawlList(Safety, lines, popularity: new SitePopularity(["big.com 50", "mid.com 20000"]));
-        var source = new SiteVisitNoiseSource(new FixedTargeting(), crawl, VisitPurpose.CookieSaturation, new RecentVisits(capacity: 1));
+        var source = new SiteVisitNoiseSource(new FixedTargeting(), crawl, new RecentVisits(capacity: 1));
         var random = new Random(9);
         var counts = Enumerable.Range(0, 4000)
             .SelectMany(_ => source.GenerateSession(random).Actions)
@@ -190,7 +177,7 @@ public class SiteVisitNoiseSourceTests
         foreach (var category in (Category[])[Category.Sports, Category.Food, Category.Travel])
         {
             var weights = Categories.All.ToDictionary(c => c, c => c == category ? 1.0 : 0.0);
-            var source = new SiteVisitNoiseSource(new FixedTargeting(null, weights), Crawl, VisitPurpose.CookieSaturation);
+            var source = new SiteVisitNoiseSource(new FixedTargeting(null, weights), Crawl);
             var actions = Enumerable.Range(0, 2000).SelectMany(_ => source.GenerateSession(random).Actions).ToList();
             var news = actions.Count(a => Crawl.IsNewsHost(a.Target.Host)) / (double)actions.Count;
             Assert.InRange(news, 0.02, 0.18);
@@ -208,7 +195,7 @@ public class SiteVisitNoiseSourceTests
     [Fact]
     public void Empty_crawl_list_gives_empty_sessions()
     {
-        var source = new SiteVisitNoiseSource(new FixedTargeting(), new CrawlList(Safety, []), VisitPurpose.CookieSaturation);
+        var source = new SiteVisitNoiseSource(new FixedTargeting(), new CrawlList(Safety, []));
         Assert.Empty(source.GenerateSession(new Random(0)).Actions);
     }
 

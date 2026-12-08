@@ -1,3 +1,4 @@
+# DENYLIST: a decoy that matches any line here is dropped and never sent. See README.md in this folder.
 # Sites whose visit alone plants a sensitive signal (health, money trouble, caregiving, legal),
 # never visited (exact host or any subdomain). Guardrail 5. Extend generously.
 nfcc.org

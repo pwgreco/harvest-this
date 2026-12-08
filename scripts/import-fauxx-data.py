@@ -27,6 +27,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 data = root / "src" / "HarvestThis.Core" / "Data"
 fauxx = pathlib.Path(sys.argv[1]) / "app" / "src" / "main" / "assets"
 header = "# Ported from fauxx (https://github.com/digital-grease/fauxx), AGPL-3.0, by scripts/import-fauxx-data.py.\n"
+deny = "# DENYLIST: a decoy that matches any line here is dropped and never sent. See README.md in this folder.\n"
 
 
 def lines(name):
@@ -48,10 +49,10 @@ def normalize(text):
 harmful = json.loads((fauxx / "harmful_queries.json").read_text(encoding="utf-8"))
 phrases = sorted({normalize(p) for p in harmful["class_a_terms"] + harmful["self_signal_terms"]})
 (data / "harmful_phrases.txt").write_text(
-    header + "# Substring matched (normalized, case-insensitive) against every decoy query. fauxx class A and self-signal terms.\n"
+    header + deny + "# Substring matched (normalized, case-insensitive) against every decoy query. fauxx class A and self-signal terms.\n"
     + "\n".join(phrases) + "\n", encoding="utf-8")
 (data / "harmful_patterns.txt").write_text(
-    header + "# .NET regular expressions matched against every normalized decoy query.\n"
+    header + deny + "# .NET regular expressions matched against every normalized decoy query.\n"
     + "\n".join(harmful["regex_patterns"]) + "\n", encoding="utf-8")
 
 words = {w.lower() for w in lines("blocklist.txt")}
@@ -94,16 +95,16 @@ for bank in sorted((fauxx / "query_banks").glob("*.json")):
 # 2b. Domain blocklist (harmful, crisis-line and local/metadata hosts) and private-address patterns.
 blocklist = json.loads((fauxx / "blocklist.json").read_text(encoding="utf-8"))
 (data / "blocked_domains.txt").write_text(
-    header + "# Hosts never visited (exact or any subdomain). From fauxx's blocklist.json domains.\n"
+    header + deny + "# Hosts never visited (exact or any subdomain). From fauxx's blocklist.json domains.\n"
     + "\n".join(sorted({d.lower() for d in blocklist["domains"]})) + "\n", encoding="utf-8")
 (data / "blocked_host_patterns.txt").write_text(
-    header + "# .NET regular expressions on the host (private and reserved address ranges). From fauxx's blocklist.json patterns.\n"
+    header + deny + "# .NET regular expressions on the host (private and reserved address ranges). From fauxx's blocklist.json patterns.\n"
     + "\n".join(blocklist.get("patterns", [])) + "\n", encoding="utf-8")
 blocked_domains = ({d.lower() for d in blocklist["domains"]} | {d.lower() for d in lines("sensitive_hosts.txt")}
                    | {d.lower() for d in lines("news_hosts.txt")})  # news pages come from news_pages.txt, read-only
 host_patterns = [re.compile(p) for p in blocklist.get("patterns", []) + lines("sensitive_host_patterns.txt")]
 
-# 2c. Crawl list: pages for visits, cookie saturation and ad pollution, by category.
+# 2c. Crawl list: pages for visits (cookie saturation), by category.
 from urllib.parse import urlsplit, unquote
 crawl = json.loads((fauxx / "crawl_urls.json").read_text(encoding="utf-8"))
 crawl_rows = []

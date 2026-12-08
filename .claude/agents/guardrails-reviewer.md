@@ -11,7 +11,8 @@ section first; it is the source of truth.
 Look at the diff (`git diff` and `git diff --cached`, or the files you are pointed to) and check:
 
 1. **Ad fraud**: any path that clicks ads, follows ad redirect URLs (`/aclk`, doubleclick,
-   googleadservices…), adds to cart, or triggers conversions. Ad pollution must be page views only.
+   googleadservices…), adds to cart, or triggers conversions, or any source that picks pages
+   because they carry ads (the ad pollution module was removed and must not come back).
 2. **Server politeness**: every executor call must go through `RateLimiter`. Look for parallel
    requests to one host, missing backoff on 429/5xx, and retry loops with no cap.
 3. **Content safety**: new topics, queries, URLs or templates must not touch blocklisted or sensitive
