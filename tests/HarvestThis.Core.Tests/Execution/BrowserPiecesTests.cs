@@ -182,6 +182,16 @@ public class BrowserProfilesAndIdentityTests
     }
 
     [Fact]
+    public void Profile_names_for_saved_personas_ignore_case()
+    {
+        var keep = BrowserProfiles.NamesFor(["abc", "DEF", null]);
+        Assert.Contains("decoy-abc", keep);
+        Assert.Contains("DECOY-def", keep);
+        Assert.Contains(BrowserProfiles.Default, keep);
+        Assert.Equal(3, keep.Count);
+    }
+
+    [Fact]
     public void Results_dwell_is_human_and_bounded()
     {
         var random = new Random(1);

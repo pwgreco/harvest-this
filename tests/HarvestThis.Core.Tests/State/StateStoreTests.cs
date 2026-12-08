@@ -213,6 +213,67 @@ public sealed class StateStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_persona_switched_back_to_is_the_one_restored_after_a_restart()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero));
+        string firstId;
+        using (var store = StateStore.Open(DbPath, new FakeProtector()).Store!)
+        {
+            var rotation = new PersonaRotation(new PersonaGenerator(), time, new Random(1));
+            rotation.Retired += p => store.SavePersona(p);
+            rotation.Rotated += _ => store.SavePersona(rotation.Current);
+            store.SavePersona(rotation.Current);
+            firstId = rotation.Current.Id;
+            var first = rotation.Current;
+
+            time.Advance(TimeSpan.FromDays(1));
+            rotation.RotateNow(); // a newer persona, created later
+            time.Advance(TimeSpan.FromDays(1));
+            rotation.SwitchTo(store.LoadPersonas().Single(p => p.Id == firstId));
+            Assert.Equal(firstId, rotation.Current.Id);
+        }
+
+        time.Advance(TimeSpan.FromDays(5));
+        using var reopened = StateStore.Open(DbPath, new FakeProtector()).Store!;
+        var saved = reopened.LoadPersonas();
+        Assert.Equal(2, saved.Count);
+        var restored = new PersonaRotation(new PersonaGenerator(), time, new Random(2), PersonaRotation.LastActive(saved));
+        Assert.Equal(firstId, restored.Current.Id);
+    }
+
+    [Fact]
+    public void Switching_to_the_oldest_of_a_full_store_never_prunes_the_live_persona()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero));
+        using var store = StateStore.Open(DbPath, new FakeProtector()).Store!;
+        var rotation = new PersonaRotation(new PersonaGenerator(), time, new Random(1));
+        rotation.Retired += p => store.SavePersona(p);
+        rotation.Rotated += _ => store.SavePersona(rotation.Current);
+        store.SavePersona(rotation.Current);
+        var oldest = rotation.Current;
+        for (var i = 1; i < StateStore.PersonasKept; i++)
+        {
+            time.Advance(TimeSpan.FromHours(1));
+            rotation.RotateNow();
+        }
+
+        Assert.Equal(StateStore.PersonasKept, store.LoadPersonas().Count);
+        time.Advance(TimeSpan.FromHours(1));
+        rotation.SwitchTo(store.LoadPersonas().Single(p => p.Id == oldest.Id));
+
+        var saved = store.LoadPersonas();
+        Assert.Equal(StateStore.PersonasKept, saved.Count);
+        Assert.Equal(oldest.Id, PersonaRotation.LastActive(saved)!.Id);
+
+        // A new persona after that pushes out the oldest-created one, which is no longer live.
+        time.Advance(TimeSpan.FromHours(1));
+        var fresh = rotation.RotateNow();
+        saved = store.LoadPersonas();
+        Assert.Equal(fresh.Id, PersonaRotation.LastActive(saved)!.Id);
+        Assert.DoesNotContain(saved, p => p.Id == oldest.Id);
+    }
+
+    [Fact]
     public void Self_report_saved_before_gender_existed_still_loads()
     {
         var report = StateStore.ParseSelfReport("""{"ageRange":"AGE_35_44","profession":"TEACHER","region":"UK","interests":["PETS"]}""")!;

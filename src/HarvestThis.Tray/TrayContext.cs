@@ -21,7 +21,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem _stateItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _todayItem = new() { Enabled = false };
     private readonly ToolStripMenuItem _lastItem = new() { Enabled = false };
-    private readonly ToolStripMenuItem _personaItem = new() { Enabled = false };
+    private readonly ToolStripMenuItem _personaItem = new();
     private readonly PersonaRotation _personas;
     private readonly StateStore? _state;
     private readonly ToolStripMenuItem _pauseItem;
@@ -103,8 +103,15 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         // Layer 0 (popularity) x layer 3 (persona) aim the search source.
-        _personas = new PersonaRotation(new PersonaGenerator(), time, new Random(), SafeState(s => s.LoadPersonas() is [var newest, ..] ? newest : null));
+        _personas = new PersonaRotation(new PersonaGenerator(), time, new Random(), PersonaRotation.LastActive(SafeState(s => s.LoadPersonas()) ?? []));
         SafeState(s => s.SavePersona(_personas.Current));
+        _personas.Retired += retired =>
+        {
+            if (retired.Id != _personas.Current.Id) // switched straight back: Rotated saves it as live
+            {
+                SafeState(s => s.SavePersona(retired));
+            }
+        };
         _personas.Rotated += _ => SafeState(s => s.SavePersona(_personas.Current)); // save Current: events can arrive out of order
         // Layers 1 and 2: what the user told us and the ad profiles they imported (encrypted in state.db).
         _targetingInputs.SelfReport = SafeState(s => s.LoadSelfReport());
@@ -113,8 +120,9 @@ internal sealed class TrayContext : ApplicationContext
         var recent = new RecentVisits(); // shared, so browse and ads don't open the same page minutes apart
         if (edgeVersion is not null)
         {
-            // Retired personas' browser profiles (cookies, storage) are deleted; only the current one is kept.
-            var keep = BrowserProfiles.NameFor(_personas.Current.Id);
+            // Saved personas keep their browser profiles (cookies, storage), so switching back to one
+            // resumes it; profiles of personas no longer saved are deleted.
+            var keep = BrowserProfiles.NamesFor([_personas.Current.Id, .. (SafeState(s => s.LoadPersonas()) ?? []).Select(p => p.Id)]);
             _ = Task.Run(() => WebView2NoiseExecutor.DeleteRetiredProfiles(WebView2NoiseExecutor.DefaultUserDataFolder(), keep));
         }
 
@@ -184,6 +192,8 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(_stateItem);
         menu.Items.Add(_todayItem);
         menu.Items.Add(_lastItem);
+        _personaItem.DropDownItems.Add(new ToolStripMenuItem("New persona now")); // replaced on opening; makes it a submenu
+        _personaItem.DropDownOpening += (_, _) => FillPersonaMenu();
         menu.Items.Add(_personaItem);
         menu.Items.Add(new ToolStripSeparator());
         _boldFont = new Font(menu.Font, FontStyle.Bold);
@@ -337,6 +347,42 @@ internal sealed class TrayContext : ApplicationContext
         _browser is null ? _engine.AvailableSources : [.. _engine.AvailableSources, DnsPrefetch.ModuleName];
 
     private void TogglePause() => Update(_settings with { Paused = !_engine.IsPaused });
+
+    /// <summary>"Decoy persona" submenu: generate a new persona, or switch back to a saved one.</summary>
+    private void FillPersonaMenu()
+    {
+        var items = _personaItem.DropDownItems;
+        var old = items.Cast<ToolStripItem>().ToList();
+        items.Clear();
+        foreach (var item in old)
+        {
+            item.Dispose();
+        }
+
+        items.Add(new ToolStripMenuItem("New persona now", null, (_, _) => ChangePersona(() => _personas.RotateNow())));
+        var choices = PersonaRotation.Choices(_personas.Current, SafeState(s => s.LoadPersonas()) ?? []);
+        if (choices.Count < 2)
+        {
+            return; // nothing saved to switch back to
+        }
+
+        items.Add(new ToolStripSeparator());
+        items.Add(new ToolStripMenuItem("Switch to:") { Enabled = false });
+        foreach (var persona in choices)
+        {
+            items.Add(new ToolStripMenuItem(StatusText.PersonaChoice(persona).Replace("&", "&&", StringComparison.Ordinal), null,
+                (_, _) => ChangePersona(() => _personas.SwitchTo(persona)))
+            {
+                Checked = persona.Id == _personas.Current.Id,
+            });
+        }
+    }
+
+    private void ChangePersona(Func<Persona> change)
+    {
+        change();
+        RefreshStatus();
+    }
 
     private void ShowProfile()
     {

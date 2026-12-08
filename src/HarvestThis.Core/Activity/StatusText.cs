@@ -113,6 +113,13 @@ public static class StatusText
         return line.Length <= 120 ? line : line[..117] + "...";
     }
 
+    /// <summary>Short label for a persona in the switch menu, e.g. "engineer, 25-34 (technology, gaming)".</summary>
+    public static string PersonaChoice(Persona persona)
+    {
+        var interests = string.Join(", ", persona.Interests.Take(3).Select(Categories.Label));
+        return Truncate($"{ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)} ({interests})", 80);
+    }
+
     private static string ProfessionLabel(string profession) => profession switch
     {
         "FINANCE_PROF" => "finance professional",

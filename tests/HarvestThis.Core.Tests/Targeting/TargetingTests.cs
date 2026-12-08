@@ -184,6 +184,104 @@ public class TargetingTests
         Assert.DoesNotContain("tech_worker", line, StringComparison.Ordinal);
         Assert.True(line.Length <= 120);
     }
+
+    [Fact]
+    public void Persona_choice_label_is_short_and_has_no_archetype()
+    {
+        var persona = new Persona("x", "tech_worker", "AGE_25_34", "ENGINEER", "US_WEST",
+            [Category.Technology, Category.Gaming], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(40));
+        Assert.Equal("engineer, 25-34 (technology, gaming)", StatusText.PersonaChoice(persona));
+    }
+
+    [Fact]
+    public void Rotate_now_retires_the_old_persona_as_of_now()
+    {
+        var time = Clock();
+        var rotation = new PersonaRotation(new PersonaGenerator(), time, new Random(1));
+        var first = rotation.Current;
+        Persona? retired = null;
+        rotation.Retired += p => retired = p;
+        time.Advance(TimeSpan.FromDays(3));
+        rotation.RotateNow();
+        Assert.NotNull(retired);
+        Assert.Equal(first.Id, retired.Id);
+        Assert.Equal(time.GetUtcNow(), retired.ActiveUntil);
+        Assert.Equal(first.CreatedAt, retired.CreatedAt);
+    }
+
+    [Fact]
+    public void Switch_to_a_saved_persona_renews_it_and_announces_both()
+    {
+        var time = Clock();
+        var rotation = new PersonaRotation(new PersonaGenerator(), time, new Random(1));
+        var first = rotation.Current;
+        var second = rotation.RotateNow();
+        var retiredSecond = second;
+        time.Advance(TimeSpan.FromDays(10));
+        var events = new List<string>();
+        rotation.Retired += p => { events.Add("retired:" + p.Id); retiredSecond = p; };
+        rotation.Rotated += p => events.Add("rotated:" + p.Id);
+
+        // The first persona as saved: retired when RotateNow replaced it, now long expired.
+        var saved = first with { ActiveUntil = first.CreatedAt };
+        var live = rotation.SwitchTo(saved);
+
+        Assert.Equal(first.Id, live.Id);
+        Assert.Same(live, rotation.Current);
+        Assert.Equal(first.Interests, live.Interests);
+        Assert.InRange(live.ActiveUntil - time.GetUtcNow(), PersonaGenerator.MinLifetime, PersonaGenerator.MaxLifetime);
+        Assert.Equal(["retired:" + second.Id, "rotated:" + first.Id], events);
+        Assert.Equal(time.GetUtcNow(), retiredSecond.ActiveUntil);
+        Assert.Same(live, rotation.Current); // not expired, so reading Current doesn't rotate again
+    }
+
+    [Fact]
+    public void Switch_to_the_live_persona_changes_nothing()
+    {
+        var rotation = new PersonaRotation(new PersonaGenerator(), Clock(), new Random(1));
+        var live = rotation.Current;
+        var count = 0;
+        rotation.Rotated += _ => count++;
+        rotation.Retired += _ => count++;
+        Assert.Same(live, rotation.SwitchTo(live with { ActiveUntil = DateTimeOffset.UnixEpoch }));
+        Assert.Same(live, rotation.Current);
+        Assert.Equal(0, count);
+    }
+
+    [Fact]
+    public void Last_active_and_choices_follow_when_each_persona_was_live()
+    {
+        var t0 = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Persona Make(string id, int createdDay, int untilDay) =>
+            new(id, "a", "AGE_25_34", "ENGINEER", "US_WEST", [Category.Technology], t0.AddDays(createdDay), t0.AddDays(untilDay));
+
+        var oldest = Make("old", 0, 70);   // switched back to on day 20, live until day 70
+        var middle = Make("mid", 5, 20);   // replaced on day 20
+        var newest = Make("new", 10, 15);  // replaced on day 15
+        Assert.Equal("old", PersonaRotation.LastActive([newest, middle, oldest])!.Id);
+        Assert.Null(PersonaRotation.LastActive([]));
+
+        var choices = PersonaRotation.Choices(oldest, [newest, middle, oldest, middle]);
+        Assert.Equal(["old", "mid", "new"], choices.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void Switching_is_safe_from_two_threads()
+    {
+        var rotation = new PersonaRotation(new PersonaGenerator(), Clock(), new Random(1));
+        var first = rotation.Current;
+        var second = rotation.RotateNow();
+        Parallel.For(0, 2000, i =>
+        {
+            var live = (i % 3) switch
+            {
+                0 => rotation.SwitchTo(first),
+                1 => rotation.SwitchTo(second),
+                _ => rotation.Current,
+            };
+            Assert.Contains(live.Id, new[] { first.Id, second.Id });
+        });
+    }
 }
 
 public class TargetingRobustnessTests

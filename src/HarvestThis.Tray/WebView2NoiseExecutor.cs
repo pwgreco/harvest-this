@@ -94,11 +94,11 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
     }
 
     /// <summary>
-    /// Deletes decoy browser profiles (folders named <c>decoy-*</c> in the user data folder) other than
-    /// <paramref name="keep"/>, so retired personas' cookies and storage don't pile up. Call before
-    /// the browser starts. Never touches anything without the decoy prefix; failures are ignored.
+    /// Deletes decoy browser profiles (folders named <c>decoy-*</c> in the user data folder) not in
+    /// <paramref name="keep"/> (the saved personas', so one switched back to keeps its cookies), so
+    /// forgotten personas' cookies and storage don't pile up. Call before the browser starts. Never touches anything without the decoy prefix; failures are ignored.
     /// </summary>
-    public static void DeleteRetiredProfiles(string userDataFolder, string keep)
+    public static void DeleteRetiredProfiles(string userDataFolder, IReadOnlySet<string> keep)
     {
         // Only ever an absolute folder of ours (an empty LocalApplicationData would make it relative).
         if (!Path.IsPathFullyQualified(userDataFolder) || !userDataFolder.Contains("harvest-this", StringComparison.OrdinalIgnoreCase))
@@ -121,10 +121,10 @@ internal sealed class WebView2NoiseExecutor : INoiseExecutor, IDisposable
         {
             try
             {
-                if (string.Equals(Path.GetFileName(dir), keep, StringComparison.OrdinalIgnoreCase)
+                if (keep.Contains(Path.GetFileName(dir))
                     || new DirectoryInfo(dir).Attributes.HasFlag(FileAttributes.ReparsePoint))
                 {
-                    continue; // the live profile, or a link we didn't make
+                    continue; // a saved persona's profile, or a link we didn't make
                 }
 
                 Directory.Delete(dir, recursive: true);

@@ -69,7 +69,9 @@ optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
   throttled, and the last decoy query with its result.
 - **Decoy persona:** the menu also describes the synthetic persona the decoys currently follow (job,
   age range and main interests) and when it's due to change. A persona lasts 30–90 days,
-  across restarts.
+  across restarts. Point at that line to change it: *New persona now* starts a fresh one, and
+  the list below it switches back to any of the last 10 personas, cookies and all. A persona
+  you switch back to gets a new 30–90 days.
 - **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists the
   most recent decoys sent (up to 500) with the time, query, site and result, plus the last
   error if there was one.

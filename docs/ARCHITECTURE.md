@@ -137,8 +137,16 @@ state.db (`self_report` and `ad_snapshots` tables).
 - **Not ported yet:**
   - fauxx's staggered per-channel adoption. We have only one channel so far.
   - Joint sampling of demographics.
-- **Persistence:** the current persona is saved to `state.db`, so it survives restarts.
-  At startup, the browser profiles of retired personas (`decoy-*` folders) are deleted.
+- **Changing personas at will:** the tray's persona submenu can generate a new persona now
+  (`PersonaRotation.RotateNow`) or switch back to a saved one (`SwitchTo`). It keeps its id and
+  traits, so it also keeps its browser profile and habits, and gets a fresh 30–90 day lifetime
+  (`PersonaGenerator.Renew`). The persona it replaces has its `ActiveUntil` cut to now and is
+  saved (`Retired` event).
+- **Persistence:** personas are saved to `state.db` (the last 10 by creation time), so the live
+  one survives restarts. At startup, the live persona is the saved one with the latest
+  `ActiveUntil` (`PersonaRotation.LastActive`): a replaced persona's lifetime ends when it was
+  replaced, so this is right after a switch back too. The browser profiles (`decoy-*`
+  folders) of saved personas are kept; at startup the others are deleted.
 
 ### Intensity and presence
 
