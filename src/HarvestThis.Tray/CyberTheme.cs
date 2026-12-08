@@ -51,7 +51,12 @@ internal static partial class CyberTheme
         {
             Style(child);
         }
+
+        form.PerformLayout(); // fonts changed after the form was laid out: auto-sized labels need room again
     }
+
+    /// <summary>Width of <paramref name="chars"/> characters of the terminal font, in device pixels.</summary>
+    public static int CharsWide(int chars) => TextRenderer.MeasureText(new string('0', chars), Mono).Width;
 
     private static void Style(Control control)
     {
@@ -90,6 +95,13 @@ internal static partial class CyberTheme
                 else if (control is ListBox box)
                 {
                     box.BorderStyle = BorderStyle.FixedSingle;
+                    if (box.MultiColumn && box.Items.Count > 0)
+                    {
+                        // ColumnWidth is in pixels and doesn't follow the font or DPI: fit the longest item plus its check box.
+                        var widest = box.Items.Cast<object>().Max(i => TextRenderer.MeasureText(i.ToString() ?? string.Empty, Mono).Width);
+                        box.ColumnWidth = widest + CharsWide(4);
+                        box.Width = Math.Max(box.Width, (2 * box.ColumnWidth) + CharsWide(1)); // two columns in view
+                    }
                 }
                 else if (control is ComboBox combo)
                 {

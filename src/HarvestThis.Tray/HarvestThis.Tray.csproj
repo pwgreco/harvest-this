@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- README screenshot capture (the capture command-line switch) is a dev tool: never in Release builds. -->
+    <Compile Remove="Capture\**" Condition="'$(Configuration)' != 'Debug'" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HarvestThis.Core\HarvestThis.Core.csproj" />
   </ItemGroup>
 

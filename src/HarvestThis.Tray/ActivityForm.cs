@@ -55,6 +55,15 @@ internal sealed class ActivityForm : Form
         Controls.Add(_note);
         CyberTheme.Apply(this);
         _summary.ForeColor = CyberTheme.Amber;
+
+        // Column widths in characters of the terminal font, so they hold their content at any DPI.
+        int[] chars = [10, 8, 40, 26, 18];
+        for (var i = 0; i < chars.Length; i++)
+        {
+            _list.Columns[i].Width = CyberTheme.CharsWide(chars[i]);
+        }
+
+        Width = Math.Max(Width, chars.Sum(CyberTheme.CharsWide) + SystemInformation.VerticalScrollBarWidth + CyberTheme.CharsWide(3));
         RefreshView();
     }
 

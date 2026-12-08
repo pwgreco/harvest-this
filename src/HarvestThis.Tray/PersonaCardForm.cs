@@ -13,7 +13,7 @@ namespace HarvestThis.Tray;
 /// </summary>
 internal sealed class PersonaCardForm : Form
 {
-    private const int CardWidth = 440;
+    private const int CardWidth = 500;
     private const int CardHeight = 236;
     private const int SpriteScale = 7;
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(20);
@@ -158,7 +158,7 @@ internal sealed class PersonaCardForm : Form
             y += 22;
         }
 
-        DrawLabel(g, "synthetic decoy · not a real person · click to dismiss", CyberTheme.Mono,
+        DrawLabel(g, "synthetic decoy · not a real person", CyberTheme.Mono,
             new Rectangle(14, CardHeight - 24, CardWidth - 28, 18), CyberTheme.Dim);
 
         // Scanlines, then the neon frame.

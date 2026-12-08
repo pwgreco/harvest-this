@@ -11,6 +11,32 @@ rotating synthetic personas. It's a Windows take on the design of
 > add decoy names to what your network and ISP see.
 > See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+![A new decoy identity coming online: the persona card with its pixel figure, handle and traits](docs/images/persona-switch.gif)
+
+## Screenshots
+
+Every persona gets a generated handle and a pixel figure. Figures are always masked and suited,
+never a face:
+
+![Eight sample personas with their handles](docs/images/sprites.png)
+
+The tray menu. Point at the persona line to start a new persona or switch back to a recent one:
+
+![The tray menu and the persona submenu](docs/images/persona-menu.png)
+
+Recent decoy activity (decoys only, never your own browsing) and the settings:
+
+![The signal log of recent decoys](docs/images/activity.png)
+
+![The settings window](docs/images/settings.png)
+
+"Your profile" is optional. It's shown empty here:
+
+![The profile window, empty](docs/images/profile-empty.png)
+
+Captured from a real run with a Debug build: `HarvestThis.exe --capture <folder>`. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## What it won't do
 
 It never clicks ads or picks a page because it carries ads, never logs in or submits forms, only opens search results on curated or

@@ -16,7 +16,7 @@ using Microsoft.Win32;
 namespace HarvestThis.Tray;
 
 /// <summary>Tray icon + menu. Composition root for Core. Keep logic in Core, not here.</summary>
-internal sealed class TrayContext : ApplicationContext
+internal sealed partial class TrayContext : ApplicationContext
 {
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _stateItem = new() { Enabled = false };
@@ -273,7 +273,11 @@ internal sealed class TrayContext : ApplicationContext
             ApplyMachineState(); // before the first decoy: never one on battery or metered data by default
             return _engine.RunAsync(_cts.Token);
         });
+        StartCaptureIfRequested();
     }
+
+    /// <summary>README captures (Capture/TrayContext.Capture.cs, Debug builds only); a no-op otherwise.</summary>
+    partial void StartCaptureIfRequested();
 
     private static string IntensityLabel(Intensity level) => level switch
     {
@@ -434,11 +438,11 @@ internal sealed class TrayContext : ApplicationContext
         RefreshStatus();
     }
 
-    /// <summary>Shows the live persona's card, replacing one that is already up. UI thread only.</summary>
-    private void ShowPersonaCard(bool isNew)
+    /// <summary>Shows a persona's card (the live one by default), replacing one that is already up. UI thread only.</summary>
+    private void ShowPersonaCard(bool isNew, Persona? persona = null)
     {
         _cardForm?.Close();
-        var card = _cardForm = new PersonaCardForm(_personas.Current, isNew);
+        var card = _cardForm = new PersonaCardForm(persona ?? _personas.Current, isNew);
         card.FormClosed += (_, _) =>
         {
             if (ReferenceEquals(_cardForm, card))
