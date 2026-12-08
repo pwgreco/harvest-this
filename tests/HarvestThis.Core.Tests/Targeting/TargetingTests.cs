@@ -180,7 +180,7 @@ public class TargetingTests
         var persona = new Persona("x", "tech_worker", "AGE_25_34", "ENGINEER", "US_WEST",
             [Category.Technology, Category.Gaming, Category.Fitness], DateTimeOffset.UnixEpoch, new DateTimeOffset(2026, 3, 3, 12, 0, 0, TimeSpan.Zero));
         var line = StatusText.PersonaLine(persona);
-        Assert.StartsWith("Decoy persona: engineer, 25-34 (technology, gaming, fitness), until", line, StringComparison.Ordinal);
+        Assert.StartsWith($"Decoy persona: {HarvestThis.Core.Look.PersonaHandle.For("x")} · engineer, 25-34 (technology, gaming, fitness), until", line, StringComparison.Ordinal);
         Assert.DoesNotContain("tech_worker", line, StringComparison.Ordinal);
         Assert.True(line.Length <= 120);
     }
@@ -190,7 +190,21 @@ public class TargetingTests
     {
         var persona = new Persona("x", "tech_worker", "AGE_25_34", "ENGINEER", "US_WEST",
             [Category.Technology, Category.Gaming], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(40));
-        Assert.Equal("engineer, 25-34 (technology, gaming)", StatusText.PersonaChoice(persona));
+        Assert.Equal($"{HarvestThis.Core.Look.PersonaHandle.For("x")} · engineer, 25-34 (technology, gaming)", StatusText.PersonaChoice(persona));
+    }
+
+    [Fact]
+    public void Persona_card_reads_out_the_traits_without_the_archetype()
+    {
+        var persona = new Persona("x", "tech_worker", "AGE_25_34", "ENGINEER", "US_WEST",
+            [Category.Technology, Category.Gaming], new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 3, 3, 12, 0, 0, TimeSpan.Zero));
+        var card = StatusText.PersonaCard(persona, TimeZoneInfo.Utc);
+        Assert.Equal(["PROFILE", "SIGNALS", "SECTOR", "ONLINE", "EXPIRES"], card.Select(r => r.Label));
+        Assert.Equal("engineer, 25-34", card[0].Value);
+        Assert.Equal("technology, gaming", card[1].Value);
+        Assert.Equal("US West", card[2].Value);
+        Assert.Contains("2026", card[4].Value, StringComparison.Ordinal);
+        Assert.DoesNotContain(card, r => r.Value.Contains("tech_worker", StringComparison.Ordinal));
     }
 
     [Fact]

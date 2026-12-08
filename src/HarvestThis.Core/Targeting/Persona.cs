@@ -6,7 +6,8 @@ namespace HarvestThis.Core.Targeting;
 /// <summary>
 /// A synthetic persona: the coherent identity behind decoy activity for 30–90 days (fauxx's
 /// <c>SyntheticPersona</c>). Only age range, profession, region and interests are modelled, never
-/// sensitive attributes (guardrail 5). It is not a real person and has no name (guardrail 4).
+/// sensitive attributes (guardrail 5). It is not a real person and has no name (guardrail 4); the UI
+/// shows a generated handle instead (<see cref="Look.PersonaHandle"/>).
 /// Field names follow fauxx's so a sync format could be added later.
 /// </summary>
 public sealed record Persona(

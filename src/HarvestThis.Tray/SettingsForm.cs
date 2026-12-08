@@ -20,8 +20,7 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm(AppSettings current, IReadOnlyList<string> availableModules)
     {
-        Text = "harvest-this: settings";
-        Icon = SystemIcons.Shield;
+        Text = CyberTheme.Title("system config");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -88,12 +87,13 @@ internal sealed class SettingsForm : Form
             Text = "Activity start and end vary by up to 90 minutes each day, so the pattern isn't machine-regular.",
             AutoSize = true,
             MaximumSize = new Size(380, 0),
-            ForeColor = SystemColors.GrayText,
+            ForeColor = CyberTheme.Dim,
         });
         grid.SetColumnSpan(grid.Controls[^1], 2);
         grid.Controls.Add(buttons);
         grid.SetColumnSpan(buttons, 2);
         Controls.Add(grid);
+        CyberTheme.Apply(this);
     }
 
     public AppSettings ApplyTo(AppSettings current) => current with

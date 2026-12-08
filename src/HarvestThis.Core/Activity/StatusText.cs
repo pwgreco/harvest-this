@@ -1,5 +1,6 @@
 using System.Globalization;
 using HarvestThis.Core.Execution;
+using HarvestThis.Core.Look;
 using HarvestThis.Core.Scheduling;
 using HarvestThis.Core.Targeting;
 
@@ -109,15 +110,30 @@ public static class StatusText
     public static string PersonaLine(Persona persona)
     {
         var interests = string.Join(", ", persona.Interests.Take(3).Select(Categories.Label));
-        var line = $"Decoy persona: {ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)} ({interests}), until {persona.ActiveUntil.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)}";
+        var line = $"Decoy persona: {PersonaHandle.For(persona)} · {ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)} ({interests}), until {persona.ActiveUntil.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)}";
         return line.Length <= 120 ? line : line[..117] + "...";
     }
 
-    /// <summary>Short label for a persona in the switch menu, e.g. "engineer, 25-34 (technology, gaming)".</summary>
+    /// <summary>Label for a persona in the switch menu, e.g. "NEON_KESTREL-7F · engineer, 25-34 (technology, gaming)".</summary>
     public static string PersonaChoice(Persona persona)
     {
         var interests = string.Join(", ", persona.Interests.Take(3).Select(Categories.Label));
-        return Truncate($"{ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)} ({interests})", 80);
+        return Truncate($"{PersonaHandle.For(persona)} · {ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)} ({interests})", 90);
+    }
+
+    /// <summary>The persona card's readout: label and value pairs, in display order.</summary>
+    public static IReadOnlyList<(string Label, string Value)> PersonaCard(Persona persona, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(persona);
+        ArgumentNullException.ThrowIfNull(zone);
+        return
+        [
+            ("PROFILE", $"{ProfessionLabel(persona.Profession)}, {AgeLabel(persona.AgeRange)}"),
+            ("SIGNALS", string.Join(", ", persona.Interests.Take(4).Select(Categories.Label))),
+            ("SECTOR", ProfileText.Region(persona.Region)),
+            ("ONLINE", "since " + TimeZoneInfo.ConvertTime(persona.CreatedAt, zone).ToString("d MMM yyyy", CultureInfo.CurrentCulture)),
+            ("EXPIRES", TimeZoneInfo.ConvertTime(persona.ActiveUntil, zone).ToString("d MMM yyyy", CultureInfo.CurrentCulture)),
+        ];
     }
 
     private static string ProfessionLabel(string profession) => profession switch

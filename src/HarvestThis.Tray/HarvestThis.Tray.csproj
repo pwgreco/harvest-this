@@ -7,6 +7,8 @@
     <AssemblyName>HarvestThis</AssemblyName>
     <!-- Real Windows runs need culture data; override the repo-wide invariant default. -->
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- LibraryImport stubs for the dark title bar and icon cleanup (CyberTheme) are generated as unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

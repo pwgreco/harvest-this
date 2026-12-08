@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using HarvestThis.Core;
 using HarvestThis.Core.Activity;
 using HarvestThis.Core.Execution;
+using HarvestThis.Core.Look;
 using HarvestThis.Core.Machine;
 using HarvestThis.Core.Safety;
 using HarvestThis.Core.Scheduling;
@@ -44,11 +45,15 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly List<string> _startupWarnings = [];
     private string? _lastBalloon;
+    private const string NewPersonaBalloon = "persona";
+    private volatile bool _changingPersona; // set on the UI thread around a user-requested change
+    private readonly int _uiThreadId = Environment.CurrentManagedThreadId;
     private volatile AppSettings _settings; // also read by machine checks on the thread pool
     private bool _canSave;
     private SettingsForm? _settingsForm;
     private ActivityForm? _activityForm;
     private ProfileForm? _profileForm;
+    private PersonaCardForm? _cardForm;
     private readonly TargetingInputs _targetingInputs = new();
     private int _refreshQueued;
 
@@ -112,7 +117,18 @@ internal sealed class TrayContext : ApplicationContext
                 SafeState(s => s.SavePersona(retired));
             }
         };
-        _personas.Rotated += _ => SafeState(s => s.SavePersona(_personas.Current)); // save Current: events can arrive out of order
+        _personas.Rotated += _ =>
+        {
+            SafeState(s => s.SavePersona(_personas.Current)); // save Current: events can arrive out of order
+            if (_changingPersona && Environment.CurrentManagedThreadId == _uiThreadId)
+            {
+                ShowPersonaCard(isNew: true); // the user asked: we're on the UI thread, inside ChangePersona
+            }
+            else
+            {
+                PostToUi(AnnounceNewPersona); // a lifetime ran out, maybe on the engine thread: don't pop up unasked
+            }
+        };
         // Layers 1 and 2: what the user told us and the ad profiles they imported (encrypted in state.db).
         _targetingInputs.SelfReport = SafeState(s => s.LoadSelfReport());
         _targetingInputs.Snapshots = SafeState(s => s.LoadAdSnapshots()) ?? [];
@@ -188,11 +204,13 @@ internal sealed class TrayContext : ApplicationContext
             });
         }
 
-        var menu = new ContextMenuStrip();
+        ToolStripManager.Renderer = CyberTheme.MenuRenderer(); // the tray menu and its submenus
+        var menu = new ContextMenuStrip { Font = CyberTheme.Mono };
         menu.Items.Add(_stateItem);
         menu.Items.Add(_todayItem);
         menu.Items.Add(_lastItem);
         _personaItem.DropDownItems.Add(new ToolStripMenuItem("New persona now")); // replaced on opening; makes it a submenu
+        _personaItem.DropDown.ImageScalingSize = new Size(PersonaSprite.Height, PersonaSprite.Height);
         _personaItem.DropDownOpening += (_, _) => FillPersonaMenu();
         menu.Items.Add(_personaItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -208,13 +226,19 @@ internal sealed class TrayContext : ApplicationContext
 
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Shield,
+            Icon = CyberTheme.AppIcon(paused: false),
             ContextMenuStrip = menu,
             Visible = true,
         };
         _icon.DoubleClick += (_, _) => ShowActivity();
         _icon.BalloonTipClicked += (_, _) =>
         {
+            if (_lastBalloon == NewPersonaBalloon)
+            {
+                ShowPersonaCard(isNew: true);
+                return;
+            }
+
             if (_lastBalloon != RuntimeMissingWarning)
             {
                 return;
@@ -323,6 +347,12 @@ internal sealed class TrayContext : ApplicationContext
         _lastItem.Text = StatusText.LastLine(last, now);
         _personaItem.Text = StatusText.PersonaLine(_personas.Current);
         _icon.Text = StatusText.Tooltip(StateText(), _engine.Intensity, today, last, now);
+        var icon = CyberTheme.AppIcon(paused: _engine.IsPaused || _engine.HoldReason is not null);
+        if (!ReferenceEquals(_icon.Icon, icon))
+        {
+            _icon.Icon = icon;
+        }
+
         _activityForm?.RefreshView();
     }
 
@@ -356,9 +386,11 @@ internal sealed class TrayContext : ApplicationContext
         items.Clear();
         foreach (var item in old)
         {
+            item.Image?.Dispose();
             item.Dispose();
         }
 
+        items.Add(new ToolStripMenuItem("Show identity card…", null, (_, _) => ShowPersonaCard(isNew: false)) { Font = CyberTheme.MonoBold });
         items.Add(new ToolStripMenuItem("New persona now", null, (_, _) => ChangePersona(() => _personas.RotateNow())));
         var choices = PersonaRotation.Choices(_personas.Current, SafeState(s => s.LoadPersonas()) ?? []);
         if (choices.Count < 2)
@@ -370,7 +402,8 @@ internal sealed class TrayContext : ApplicationContext
         items.Add(new ToolStripMenuItem("Switch to:") { Enabled = false });
         foreach (var persona in choices)
         {
-            items.Add(new ToolStripMenuItem(StatusText.PersonaChoice(persona).Replace("&", "&&", StringComparison.Ordinal), null,
+            items.Add(new ToolStripMenuItem(StatusText.PersonaChoice(persona).Replace("&", "&&", StringComparison.Ordinal),
+                CyberTheme.SpriteThumbnail(PersonaSprite.For(persona)),
                 (_, _) => ChangePersona(() => _personas.SwitchTo(persona)))
             {
                 Checked = persona.Id == _personas.Current.Id,
@@ -380,8 +413,54 @@ internal sealed class TrayContext : ApplicationContext
 
     private void ChangePersona(Func<Persona> change)
     {
-        change();
+        _changingPersona = true;
+        try
+        {
+            change(); // Rotated shows the new persona's card
+        }
+        finally
+        {
+            _changingPersona = false;
+        }
+
         RefreshStatus();
+    }
+
+    /// <summary>A balloon for a persona that took over on its own; clicking it opens the card. UI thread only.</summary>
+    private void AnnounceNewPersona()
+    {
+        _lastBalloon = NewPersonaBalloon;
+        _icon.ShowBalloonTip(8000, "harvest-this", $"New decoy identity online: {PersonaHandle.For(_personas.Current)}. Click to view.", ToolTipIcon.Info);
+        RefreshStatus();
+    }
+
+    /// <summary>Shows the live persona's card, replacing one that is already up. UI thread only.</summary>
+    private void ShowPersonaCard(bool isNew)
+    {
+        _cardForm?.Close();
+        var card = _cardForm = new PersonaCardForm(_personas.Current, isNew);
+        card.FormClosed += (_, _) =>
+        {
+            if (ReferenceEquals(_cardForm, card))
+            {
+                _cardForm = null;
+            }
+
+            card.Dispose();
+        };
+        card.Show();
+    }
+
+    /// <summary>Runs <paramref name="action"/> on the UI thread, unless the message loop is gone (shutting down).</summary>
+    private void PostToUi(Action action)
+    {
+        try
+        {
+            _ui.Post(_ => action(), null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+        }
     }
 
     private void ShowProfile()
@@ -496,6 +575,7 @@ internal sealed class TrayContext : ApplicationContext
         NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _browser?.Dispose();
         _activityForm?.Close();
+        _cardForm?.Close();
         _icon.Visible = false;
         base.ExitThreadCore();
     }
@@ -505,6 +585,11 @@ internal sealed class TrayContext : ApplicationContext
         if (disposing)
         {
             _refreshTimer.Dispose();
+            foreach (ToolStripItem item in _personaItem.DropDownItems)
+            {
+                item.Image?.Dispose(); // ToolStrip doesn't dispose item images
+            }
+
             _icon.ContextMenuStrip?.Dispose();
             _boldFont.Dispose();
             _icon.Dispose();

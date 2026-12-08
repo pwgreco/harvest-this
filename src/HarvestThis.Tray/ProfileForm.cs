@@ -24,7 +24,7 @@ internal sealed class ProfileForm : Form
     private readonly CheckedListBox _interests = new() { Height = 220, Width = 320, CheckOnClick = true, MultiColumn = true, ColumnWidth = 155 };
     private readonly ComboBox _platform = Combo();
     private readonly TextBox _paste = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Width = 420, Height = 110, AcceptsReturn = true };
-    private readonly Label _preview = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText };
+    private readonly Label _preview = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = CyberTheme.Dim };
     private readonly ListBox _imports = new() { Width = 420, Height = 70 };
     private readonly Label _effect = new() { AutoSize = true, MaximumSize = new Size(420, 0) };
 
@@ -36,8 +36,7 @@ internal sealed class ProfileForm : Form
         _deleteSnapshots = deleteSnapshots;
         _time = time;
 
-        Text = "harvest-this: your profile";
-        Icon = SystemIcons.Shield;
+        Text = CyberTheme.Title("your profile");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -135,11 +134,12 @@ internal sealed class ProfileForm : Form
         CancelButton = close;
         layout.Controls.Add(close);
         Controls.Add(layout);
+        CyberTheme.Apply(this);
     }
 
     private static ComboBox Combo() => new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
 
-    private static Label Note(string text) => new() { Text = text, AutoSize = true, MaximumSize = new Size(440, 0), ForeColor = SystemColors.GrayText, Padding = new Padding(0, 0, 0, 6) };
+    private static Label Note(string text) => new() { Text = text, AutoSize = true, MaximumSize = new Size(440, 0), ForeColor = CyberTheme.Dim, Padding = new Padding(0, 0, 0, 6) };
 
     private static GroupBox Group(string title, Control content)
     {

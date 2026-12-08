@@ -71,7 +71,9 @@ optional, stays on this PC (encrypted in `state.db`) and is never sent anywhere.
   age range and main interests) and when it's due to change. A persona lasts 30–90 days,
   across restarts. Point at that line to change it: *New persona now* starts a fresh one, and
   the list below it switches back to any of the last 10 personas, cookies and all. A persona
-  you switch back to gets a new 30–90 days.
+  you switch back to gets a new 30–90 days. Each persona has a handle (like `NEON_KESTREL-7F`)
+  and a pixel-art figure. When you change persona, its identity card pops up above the tray. When one takes over on its own, a balloon tip announces it.
+  *Show identity card…* brings it back. The figures are always masked and suited, never a face.
 - **Recent activity:** double-click the icon, or choose *Recent activity…*. It lists the
   most recent decoys sent (up to 500) with the time, query, site and result, plus the last
   error if there was one.
